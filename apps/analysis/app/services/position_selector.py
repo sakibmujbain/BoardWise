@@ -1,7 +1,7 @@
+import io
+
 import chess
 import chess.pgn
-import io
-from typing import Optional
 
 
 def is_critical_position(board: chess.Board, move: chess.Move) -> bool:

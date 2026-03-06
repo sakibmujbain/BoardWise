@@ -1,7 +1,8 @@
 import asyncio
+
 import chess
 import chess.engine
-from typing import Optional
+
 from ..config import settings
 
 
@@ -9,7 +10,7 @@ class EngineManager:
     """Manages a single Stockfish UCI process with timeout and crash recovery."""
 
     def __init__(self):
-        self._engine: Optional[chess.engine.SimpleEngine] = None
+        self._engine: chess.engine.SimpleEngine | None = None
         self._lock = asyncio.Lock()
 
     def _spawn(self) -> chess.engine.SimpleEngine:
@@ -31,7 +32,7 @@ class EngineManager:
         board: chess.Board,
         mode: str = "fast",
         timeout: int = 8,
-    ) -> Optional[chess.engine.InfoDict]:
+    ) -> chess.engine.InfoDict | None:
         """Analyze a single position. Returns engine info or None on failure."""
         if mode == "fast":
             limit = chess.engine.Limit(
@@ -67,7 +68,7 @@ class EngineManager:
                     )
                     # engine.analyse without multipv returns a single InfoDict
                     return result
-                except (asyncio.TimeoutError, chess.engine.EngineTerminatedError) as e:
+                except (TimeoutError, chess.engine.EngineTerminatedError) as e:
                     print(f"[engine] Attempt {attempt+1} failed ({type(e).__name__}), restarting...")
                     await self._restart()
                 except Exception as e:

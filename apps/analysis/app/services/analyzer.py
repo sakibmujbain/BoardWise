@@ -1,13 +1,13 @@
+
 import chess
 import chess.engine
-from typing import Optional
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models.schemas import TurningPoint, AnalysisSummary, AnalyzeResponse, AnalysisMode
-from ..services.engine import engine_manager, score_to_cp
-from ..services.position_selector import select_positions_for_fast, select_positions_for_deep
 from ..config import settings
+from ..models.schemas import AnalysisMode, AnalysisSummary, AnalyzeResponse, TurningPoint
+from ..services.engine import engine_manager, score_to_cp
+from ..services.position_selector import select_positions_for_deep, select_positions_for_fast
 
 
 def categorize_swing(swing_cp: int) -> str:
@@ -22,7 +22,7 @@ def categorize_swing(swing_cp: int) -> str:
     return "miss"
 
 
-def generate_lessons(turning_points: list[TurningPoint], opening_name: Optional[str]) -> list[str]:
+def generate_lessons(turning_points: list[TurningPoint], opening_name: str | None) -> list[str]:
     """Generate templated lessons from turning points."""
     lessons = []
 
@@ -70,7 +70,7 @@ async def analyze_game(
     game_id: str,
     pgn: str,
     mode: AnalysisMode,
-    opening_name: Optional[str],
+    opening_name: str | None,
     player_color: str,
     db: AsyncSession,
 ) -> AnalyzeResponse:

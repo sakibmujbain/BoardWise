@@ -1,9 +1,9 @@
+from enum import StrEnum
+
 from pydantic import BaseModel
-from typing import Optional
-from enum import Enum
 
 
-class AnalysisMode(str, Enum):
+class AnalysisMode(StrEnum):
     FAST = "fast"
     DEEP = "deep"
 
@@ -16,15 +16,15 @@ class TurningPoint(BaseModel):
     swing_cp: int
     played_move_uci: str
     best_move_uci: str
-    best_line_pv: Optional[str] = None
-    category: Optional[str] = None  # blunder, mistake, inaccuracy, miss
+    best_line_pv: str | None = None
+    category: str | None = None  # blunder, mistake, inaccuracy, miss
 
 
 class AnalysisSummary(BaseModel):
-    accuracy_like: Optional[float] = None
+    accuracy_like: float | None = None
     key_lessons: list[str] = []
-    opening_note: Optional[str] = None
-    endgame_note: Optional[str] = None
+    opening_note: str | None = None
+    endgame_note: str | None = None
 
 
 class AnalyzeRequest(BaseModel):

@@ -1,9 +1,9 @@
-from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
-from ..models.schemas import AnalyzeRequest, AnalyzeResponse, AnalysisMode
+from ..models.schemas import AnalysisMode, AnalyzeRequest, AnalyzeResponse
 from ..services.analyzer import analyze_game
 from ..services.reviewer import review_game
 

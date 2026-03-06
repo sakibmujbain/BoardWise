@@ -4,18 +4,17 @@ classify each move, and persist per-ply data to analysis_positions.
 Also derives turning points and summary so the full recap still works.
 """
 
-import chess
-import chess.pgn
-import chess.engine
 import io
 import json
-from typing import Optional
-from sqlalchemy.ext.asyncio import AsyncSession
+
+import chess
+import chess.engine
+import chess.pgn
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..services.engine import engine_manager
 from ..config import settings
-
+from ..services.engine import engine_manager
 
 # ─── Classification ──────────────────────────────────────────────────────────
 
@@ -52,7 +51,7 @@ def classify_move(eval_before_cp: int, eval_after_cp: int, is_white_turn: bool, 
     return "blunder"
 
 
-def score_to_absolute_cp(info: chess.engine.InfoDict, board: chess.Board) -> tuple[int, bool, Optional[int]]:
+def score_to_absolute_cp(info: chess.engine.InfoDict, board: chess.Board) -> tuple[int, bool, int | None]:
     """
     Return (eval_cp, is_mate, mate_in) always from WHITE's perspective.
     mate_in > 0 → white mates; mate_in < 0 → black mates.
@@ -76,7 +75,7 @@ def score_to_absolute_cp(info: chess.engine.InfoDict, board: chess.Board) -> tup
 async def review_game(
     game_id: str,
     pgn: str,
-    opening_name: Optional[str],
+    opening_name: str | None,
     player_color: str,
     db: AsyncSession,
     mode: str = "review",   # "review" or "deep_review"
@@ -111,12 +110,6 @@ async def review_game(
         })
 
     # ── Stockfish analysis ──
-    # Use a dedicated limit for review
-    limit = chess.engine.Limit(
-        time=settings.review_movetime_ms / 1000,
-        depth=settings.review_depth,
-    )
-
     analyzed: list[dict] = []
     for rec in position_records:
         board_pos = chess.Board(rec["fen"])
@@ -258,7 +251,7 @@ def _compute_accuracy(analyzed: list[dict], player_color: str) -> float:
     return round((good / total * 100), 1) if total > 0 else 0.0
 
 
-def _generate_lessons(turning_points: list[dict], opening_name: Optional[str]) -> list[str]:
+def _generate_lessons(turning_points: list[dict], opening_name: str | None) -> list[str]:
     lessons = []
     blunders = [tp for tp in turning_points if tp["category"] == "blunder"]
     mistakes = [tp for tp in turning_points if tp["category"] == "mistake"]
@@ -325,7 +318,7 @@ async def _save_summary_and_turning_points(
     turning_points: list[dict],
     accuracy: float,
     lessons: list[str],
-    opening_name: Optional[str],
+    opening_name: str | None,
     db: AsyncSession,
 ) -> None:
     # Clear old turning points
