@@ -1,0 +1,62 @@
+# ─── Dependencies ───────────────────────────────────────
+node_modules/
+.pnp
+.pnp.js
+
+# ─── Build outputs ──────────────────────────────────────
+dist/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+
+# ─── Environment variables (NEVER commit secrets) ───────
+.env
+.env.local
+.env.*.local
+# Keep .env.example committed (it has no secrets)
+
+# ─── Logs ───────────────────────────────────────────────
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ─── Python ─────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+.python-version
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# ─── Testing ─────────────────────────────────────────────
+coverage/
+*.lcov
+
+# ─── OS / Editor ────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+*.code-workspace
+
+# ─── Certificates / secrets ─────────────────────────────
+*.pem
+*.key
+*.cert
+*.p12
+
+# ─── Misc project files ─────────────────────────────────
+Chess.pdf
+*.pdf

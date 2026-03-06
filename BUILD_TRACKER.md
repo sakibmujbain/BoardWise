@@ -1,0 +1,355 @@
+# Chess Insights — Build Tracker
+
+> Personal chess analytics dashboard powered by Chess.com PubAPI + Stockfish 17
+> Monorepo: Next.js · BullMQ Worker · Python FastAPI · PostgreSQL · Redis
+
+---
+
+## Progress Overview
+
+| Phase | Name                        | Status      | Modules | Done |
+|-------|-----------------------------|-------------|---------|------|
+| 0     | Project Scaffolding         | COMPLETED   | 4 / 4   | 100% |
+| 1     | Auth + Account + Game Sync  | COMPLETED   | 6 / 6   | 100% |
+| 2     | Personal Dashboard          | NOT STARTED | 0 / 3   |   0% |
+| 3     | Stockfish Analysis + Recap  | NOT STARTED | 0 / 5   |   0% |
+| 4     | Opening Doctor              | NOT STARTED | 0 / 4   |   0% |
+| 5     | Tilt & Time Coach           | NOT STARTED | 0 / 4   |   0% |
+| 6     | Groups + Weekly Recap       | NOT STARTED | 0 / 4   |   0% |
+| 7     | Hardening & Production      | NOT STARTED | 0 / 4   |   0% |
+
+**Total: 10 / 34 modules complete**
+
+---
+
+## Phase 0 — Project Scaffolding ✅
+
+### Module 0.1: Monorepo Setup ✅
+- [x] pnpm workspaces (`pnpm-workspace.yaml`)
+- [x] Turborepo task runner (`turbo.json`)
+- [x] Root `tsconfig.json` with strict mode + path aliases (`@chess/shared`, `@chess/db`)
+- [x] ESLint v9 flat config (`eslint.config.mjs`)
+- [x] Prettier config (`.prettierrc`, `.prettierignore`)
+- [x] `.gitignore`, `.env.example`
+- [x] Directory structure: `apps/web`, `apps/worker`, `apps/analysis`, `packages/db`, `packages/shared`
+
+### Module 0.2: Docker & Dev Environment ✅
+- [x] `docker-compose.yml` — Postgres 16, Redis 7, web, worker, analysis services
+- [x] Health checks on Postgres (`pg_isready`) and Redis (`redis-cli ping`)
+- [x] Service dependency ordering (web/worker wait for healthy db+redis)
+- [x] `apps/web/Dockerfile` — multi-stage Next.js build
+- [x] `apps/worker/Dockerfile` — multi-stage Node.js build
+- [x] `apps/analysis/Dockerfile` — Python 3.12 + Stockfish from apt
+- [x] `.dockerignore`
+
+### Module 0.3: Database Foundation ✅
+- [x] Drizzle ORM setup (`packages/db`)
+- [x] `drizzle.config.ts` pointing to schema + PostgreSQL
+- [x] **10 tables** defined in `schema.ts`:
+  - `users` — id, email, password_hash, name, timestamps
+  - `chess_accounts` — user_id, platform, username, last_sync_at
+  - `sync_runs` — user_id, status, timestamps, fetched/new game counts, error
+  - `games` — 18 columns: ratings, time class, result, color, opening, PGN, etc.
+  - `analysis_jobs` — game_id, mode (fast/deep), status
+  - `analysis_turning_points` — ply, FEN, eval before/after, swing, moves, PV, category
+  - `analysis_summary` — accuracy, key_lessons JSON, opening/endgame notes
+  - `groups` — owner_user_id, name
+  - `group_members` — group_id, platform, username
+  - `agg_group_weekly` — weekly stats per member per group
+- [x] All relations defined (users↔games↔analysis, groups↔members↔aggs)
+- [x] Indexes: composite on (user_id, end_time), (user_id, time_class), unique on platform_game_id, etc.
+- [x] Initial migration generated (`drizzle/0000_*.sql`)
+- [x] Migration runner (`src/migrate.ts`)
+- [x] Seed script (`src/seed.ts`)
+
+### Module 0.4: Shared Package ✅
+- [x] Constants: `TIME_CLASSES`, `GAME_RESULTS`, `COLORS`, `SYNC_STATUSES`, `ANALYSIS_MODES`, `JOB_TYPES`, `QUEUE_NAMES`
+- [x] Session/tilt defaults: gap threshold, loss threshold, max session minutes
+- [x] `gameFiltersSchema` — Zod schema for typed game filtering (time class, rated, color, date range, rating band, ECO, result, pagination)
+- [x] `gameFiltersQuerySchema` — string-to-typed query string parser for API routes
+- [x] API type schemas: `attachChessAccountSchema`, `syncStatusResponseSchema`, `dashboardOverviewSchema`, `turningPointSchema`, `gameRecapSchema`, `createGroupSchema`, `addGroupMemberSchema`, `leaderboardEntrySchema`, `analyzeGameSchema`
+- [x] Generic `paginatedResponseSchema` and `PaginatedResponse<T>` type
+- [x] All exported from `@chess/shared`
+
+---
+
+## Phase 1 — Auth + Account Linking + Game Sync ✅
+
+### Module 1.1: Authentication ✅
+- [x] NextAuth v4 setup with credentials (email/password) provider
+- [x] bcryptjs password hashing (12 rounds)
+- [x] JWT session strategy (30-day expiry)
+- [x] Protected route middleware (`/dashboard/*`, `/settings/*`)
+- [x] Auth redirect: authenticated users to `/dashboard`, unauthenticated to `/login`
+- [x] Pages: `/login`, `/register` with form validation and error handling
+- [x] `POST /api/auth/register` endpoint with Zod validation
+- [x] SessionProvider wrapper, `getRequiredSession()` / `getOptionalSession()` helpers
+- [x] Type-safe session with user.id via `next-auth.d.ts` augmentation
+
+### Module 1.2: Chess.com Account Linking ✅
+- [x] `POST /api/account/chesscom` — validates username via PubAPI, upserts to `chess_accounts`
+- [x] `GET /api/account/chesscom` — returns linked accounts for user
+- [x] Settings page (`/settings`) with profile info + account linking form
+- [x] Handles: not found, already linked (updates), success feedback
+
+### Module 1.3: PubAPI Client & Rate Limiter ✅
+- [x] HTTP client with descriptive `User-Agent` header
+- [x] ETag caching (in-memory Map) with `If-None-Match` / 304 handling
+- [x] Exponential backoff on HTTP 429 and 5xx (up to 3 retries)
+- [x] Worker-side rate-limited fetch (500ms between requests)
+- [x] Abstraction: `getPlayer()`, `getArchives()`, `getMonthlyGames()`
+
+### Module 1.4: BullMQ Queue Infrastructure ✅
+- [x] Redis connection factory with `maxRetriesPerRequest: null` for BullMQ
+- [x] Queue definitions: `sync-queue`, `analysis-queue`, `agg-queue`
+- [x] Worker entry point with graceful shutdown (SIGINT/SIGTERM)
+- [x] Sync worker (concurrency 2, rate limited 1 job/sec) + analysis worker (concurrency 1)
+- [x] Job type interfaces: `SyncUserJobData`, `AnalyzeGameJobData`, etc.
+- [x] Web-side queue client for enqueuing jobs from API routes
+
+### Module 1.5: Game Sync Pipeline ✅
+- [x] `SYNC_USER` job handler: fetch archives → filter by `lastSyncAt` → fetch monthly games
+- [x] Chess.com game parser: extracts color, result, ratings, ECO, opening from PGN headers
+- [x] Result mapping via `CHESSCOM_RESULT_MAP` (win/checkmated/timeout/stalemate/etc.)
+- [x] Upsert to `games` table with conflict detection on `(userId, platformGameId)`
+- [x] Enqueues `ANALYZE_GAME_FAST` for every new game
+- [x] Records `sync_runs` with status, game counts, error tracking
+- [x] Updates `chess_accounts.lastSyncAt` on completion
+- [x] `POST /api/sync/run` and `GET /api/sync/status` endpoints
+
+### Module 1.6: Games List UI ✅
+- [x] Page: `/dashboard/games` with client-side data fetching
+- [x] `FilterBar` component: time class toggle, result (W/D/L), color (white/black), clear all
+- [x] `GamesTable` component: date, type, color indicator, opponent, ratings, opening (ECO+name), moves, result
+- [x] Pagination with page controls and total count
+- [x] `SyncButton` component with loading spinner and status feedback
+- [x] `GET /api/games?filters...` with full filter support (10 filter params + pagination)
+- [x] Dashboard layout with sidebar navigation (Overview, Games, Openings, Tilt, Recaps, Groups, Settings)
+
+---
+
+## Phase 2 — Personal Dashboard ⬜
+
+### Module 2.1: Dashboard Overview ⬜
+- [ ] Page: `/dashboard`
+- [ ] Rating cards per time class
+- [ ] Recent form (last 20 games W/D/L)
+- [ ] Rating chart (Recharts line chart) with time class selector
+- [ ] Recent games mini-list
+- [ ] `GET /api/dashboard/overview?filters...`
+
+### Module 2.2: Trends & Breakdowns ⬜
+- [ ] Page: `/dashboard/trends` — win rate over time, rating delta, game volume
+- [ ] Page: `/dashboard/breakdowns` — by color, opponent band, openings, time class
+- [ ] Streak stats (current, longest win/loss)
+- [ ] `GET /api/dashboard/trends?filters...`
+- [ ] `GET /api/dashboard/breakdowns?filters...`
+
+### Module 2.3: Phase Performance ⬜
+- [ ] Opening/middlegame/endgame classification by material heuristic
+- [ ] Performance metrics per phase
+- [ ] Later: refine with engine eval data from Phase 3
+
+---
+
+## Phase 3 — Stockfish Analysis + Recap ⬜
+
+### Module 3.1: Python Analysis Service ⬜
+- [ ] FastAPI app with `GET /health`, `POST /analyze/game/{game_id}`, `POST /analyze/backfill/user/{username}`
+- [ ] Direct async Postgres connection (asyncpg)
+- [ ] Pydantic request/response models
+
+### Module 3.2: Stockfish Engine Manager ⬜
+- [ ] UCI process pool for Stockfish instances
+- [ ] FAST config: Threads 1-2, Hash 128MB, movetime 150-300ms / depth 12-14
+- [ ] DEEP config: Threads 2, Hash 256MB, movetime 700-1500ms / depth 18-22
+- [ ] Per-position and per-game timeout enforcement
+- [ ] Crash recovery (kill + restart on hang)
+
+### Module 3.3: Critical Position Selection ⬜
+- [ ] PGN parsing + move replay via `python-chess`
+- [ ] Candidate heuristics: checks, captures, promotions, material swings
+- [ ] Sampling: 1 position every 5-7 plies
+- [ ] FAST pass: 8-20 positions per game
+- [ ] Post-analysis: select top 2-5 turning points by eval swing
+
+### Module 3.4: Analysis Storage ⬜
+- [ ] Write `analysis_turning_points` rows (top 2-5 per game)
+- [ ] Write `analysis_summary` row (accuracy, lessons, notes)
+- [ ] Update `analysis_jobs` status on completion/failure
+
+### Module 3.5: Game Recap UI ⬜
+- [ ] Page: `/games/:id/recap`
+- [ ] Recap card: opening, result, summary
+- [ ] 2-3 turning points with eval bar, played vs best move, PV
+- [ ] Mini board visualization (FEN render)
+- [ ] 2-5 templated lessons
+- [ ] `GET /api/games/:id/recap`
+
+---
+
+## Phase 4 — Opening Doctor ⬜
+
+### Module 4.1: Opening Stats Aggregation ⬜
+- [ ] Group games by ECO/opening name
+- [ ] Frequency, W/D/L, win rate, avg opponent rating per opening
+- [ ] Split by color
+- [ ] `GET /api/openings?filters...`
+
+### Module 4.2: Leak Finder ⬜
+- [ ] Cross-reference openings with `analysis_turning_points`
+- [ ] First significant eval drop (≥50cp) per opening
+- [ ] Cluster by early move sequence (first 8-12 moves)
+- [ ] Most common losing lines
+
+### Module 4.3: Deviation Map ⬜
+- [ ] Analyze opponent responses against user's openings
+- [ ] Frequent sidelines faced (divergence points)
+- [ ] Tree/table visualization
+
+### Module 4.4: Fix Packs ⬜
+- [ ] 3 key lines per opening from engine analysis
+- [ ] Middlegame plan notes (templated)
+- [ ] Traps to avoid (from recurring blunder patterns)
+- [ ] Expandable cards per opening
+
+---
+
+## Phase 5 — Tilt & Time Coach ⬜
+
+### Module 5.1: Session Detection ⬜
+- [ ] Group games by timestamp (gap > 25 min = new session)
+- [ ] Session metadata: start, end, game count, net result
+- [ ] Configurable gap threshold per user
+
+### Module 5.2: Tilt Analysis ⬜
+- [ ] Performance after N consecutive losses
+- [ ] Performance by session length (games 1-3, 4-6, 7+)
+- [ ] Session fatigue charts
+- [ ] Tilt decay curve
+
+### Module 5.3: Time-of-Day Analysis ⬜
+- [ ] Win rate by hour of day (heatmap)
+- [ ] Win rate by day of week
+- [ ] Late night vs daytime comparison
+- [ ] 24-hour clock heatmap chart
+
+### Module 5.4: Stop Rules & Recommendations ⬜
+- [ ] User-configurable rules (max losses, max duration, avoid times)
+- [ ] Weekly behavior note generation
+- [ ] Optional notification/reminder system
+
+---
+
+## Phase 6 — Groups & Weekly Recap ⬜
+
+### Module 6.1: Groups CRUD ⬜
+- [ ] `POST /api/groups`, `POST /api/groups/:id/members`, `GET /api/groups/:id`
+- [ ] UI: create group, add members, manage group
+
+### Module 6.2: Group Sync & Aggregation ⬜
+- [ ] `SYNC_GROUP` job: sync all member usernames
+- [ ] `REBUILD_AGGS_GROUP` job: weekly aggregate computation
+- [ ] `agg_group_weekly` table population
+
+### Module 6.3: Weekly Leaderboard ⬜
+- [ ] `GET /api/groups/:id/leaderboard?week=YYYY-MM-DD`
+- [ ] Rankings: rating change, games played, streaks
+- [ ] Highlights: Most Improved, Most Active, Upset of the Week
+- [ ] Leaderboard table + highlight cards UI
+
+### Module 6.4: Weekly Recap Bot ⬜
+- [ ] Cross-module weekly summary (mistakes, opening to fix, endgame tip, behavior rule)
+- [ ] `GET /api/recap/weekly`
+- [ ] Weekly recap card/page
+- [ ] Optional email digest
+
+---
+
+## Phase 7 — Hardening & Production ⬜
+
+### Module 7.1: DEEP Analysis Mode ⬜
+- [ ] On-demand `POST /api/games/:id/analyze?mode=DEEP`
+- [ ] Re-analyze critical positions at higher depth/time
+- [ ] Queue priority: DEEP lower than FAST
+- [ ] Per-user daily rate limit
+
+### Module 7.2: Performance Optimization ⬜
+- [ ] Materialized views for dashboard queries
+- [ ] Redis caching: overview, opening stats, leaderboards
+- [ ] Cache invalidation (TTL + event-based)
+- [ ] Query optimization (EXPLAIN ANALYZE)
+- [ ] Connection pooling tuning
+
+### Module 7.3: Observability & Monitoring ⬜
+- [ ] Job metrics: queue depth, processing time, failure rate
+- [ ] API metrics: request latency, error rates
+- [ ] Sentry integration (all 3 services)
+- [ ] Health endpoints on every service
+- [ ] Structured logging (pino for TS, structlog for Python)
+
+### Module 7.4: Production Deployment ⬜
+- [ ] CI/CD pipeline (GitHub Actions): lint, type-check, test, build, deploy
+- [ ] Staging + production environments
+- [ ] Zero-downtime migration strategy
+- [ ] SSL, domain, CDN setup
+- [ ] Postgres backup strategy
+
+---
+
+## Architecture Reference
+
+```
+┌──────────────────────────────────────────────────────┐
+│                     User Browser                     │
+└──────────────────────┬───────────────────────────────┘
+                       │
+         ┌─────────────▼─────────────┐
+         │   Next.js Web/API (:3000) │
+         │   - UI (React + Tailwind) │
+         │   - REST API routes       │
+         │   - NextAuth sessions     │
+         └──────┬──────────┬─────────┘
+                │          │
+       enqueue jobs    read data
+                │          │
+    ┌───────────▼──┐   ┌──▼──────────────┐
+    │ Redis (:6379)│   │ Postgres (:5432) │
+    │ - BullMQ     │   │ - 10 tables      │
+    │ - Cache      │   │ - Drizzle ORM    │
+    │ - Rate limit │   └──▲──────────────┘
+    └───────┬──────┘      │
+            │             │ write analysis
+    ┌───────▼──────┐   ┌──┴──────────────────┐
+    │ TS Worker    │   │ Python Analysis      │
+    │ - BullMQ     │──▶│ - FastAPI (:8000)    │
+    │ - Sync jobs  │   │ - python-chess       │
+    │ - Agg jobs   │   │ - Stockfish 17 UCI   │
+    └──────────────┘   └─────────────────────┘
+```
+
+## Key Files
+
+| Path | Purpose |
+|------|---------|
+| `pnpm-workspace.yaml` | Workspace definition |
+| `turbo.json` | Task pipeline config |
+| `docker-compose.yml` | Full local dev stack |
+| `packages/db/src/schema.ts` | All 10 database tables |
+| `packages/db/drizzle/` | Generated SQL migrations |
+| `packages/shared/src/constants.ts` | Enums, job types, queue names |
+| `packages/shared/src/filters.ts` | Game filter Zod schemas |
+| `packages/shared/src/api-types.ts` | All API request/response schemas |
+| `packages/shared/src/chesscom-types.ts` | Chess.com PubAPI response types |
+| `apps/web/src/lib/auth.ts` | NextAuth config (credentials, JWT, callbacks) |
+| `apps/web/src/lib/session.ts` | Server-side session helpers |
+| `apps/web/src/lib/chesscom-client.ts` | PubAPI client (web-side, ETag caching) |
+| `apps/web/src/lib/queues.ts` | BullMQ queue client (web-side, for enqueuing) |
+| `apps/web/src/middleware.ts` | Route protection middleware |
+| `apps/web/src/components/sidebar.tsx` | Dashboard sidebar navigation |
+| `apps/web/src/components/dashboard/` | FilterBar, GamesTable, SyncButton |
+| `apps/web/src/app/api/` | All REST API route handlers |
+| `apps/worker/src/index.ts` | Worker entry point (sync + analysis consumers) |
+| `apps/worker/src/jobs/sync-user.ts` | SYNC_USER job handler |
+| `apps/worker/src/lib/chesscom-client.ts` | PubAPI client (worker-side, rate-limited) |
+| `apps/analysis/` | Python FastAPI + Stockfish engine |

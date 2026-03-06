@@ -1,0 +1,39 @@
+{
+  "name": "@chess/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "clean": "rm -rf .next .turbo"
+  },
+  "dependencies": {
+    "@chess/db": "workspace:*",
+    "@chess/shared": "workspace:*",
+    "@tailwindcss/postcss": "latest",
+    "bcryptjs": "^3.0.3",
+    "bullmq": "^5.70.4",
+    "class-variance-authority": "latest",
+    "clsx": "latest",
+    "ioredis": "5.9.3",
+    "lucide-react": "latest",
+    "next": "latest",
+    "next-auth": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "recharts": "latest",
+    "tailwind-merge": "latest",
+    "tailwindcss": "latest"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^3.0.0",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "eslint": "latest",
+    "eslint-config-next": "latest",
+    "typescript": "latest"
+  }
+}

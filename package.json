@@ -1,0 +1,26 @@
+{
+  "name": "chess-webapp",
+  "private": true,
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,css,md}\"",
+    "db:generate": "pnpm --filter @chess/db generate",
+    "db:migrate": "pnpm --filter @chess/db migrate",
+    "db:seed": "pnpm --filter @chess/db seed",
+    "db:studio": "pnpm --filter @chess/db studio",
+    "clean": "turbo clean && rm -rf node_modules"
+  },
+  "devDependencies": {
+    "turbo": "latest",
+    "prettier": "latest",
+    "eslint": "^9.0.0",
+    "typescript": "latest"
+  },
+  "packageManager": "pnpm@10.30.3",
+  "engines": {
+    "node": ">=20"
+  }
+}
