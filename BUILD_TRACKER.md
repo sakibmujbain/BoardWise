@@ -12,13 +12,13 @@
 | 0     | Project Scaffolding         | COMPLETED   | 4 / 4   | 100% |
 | 1     | Auth + Account + Game Sync  | COMPLETED   | 6 / 6   | 100% |
 | 2     | Personal Dashboard          | COMPLETED   | 3 / 3   | 100% |
-| 3     | Stockfish Analysis + Recap  | NOT STARTED | 0 / 5   |   0% |
+| 3     | Stockfish Analysis + Recap  | COMPLETED   | 5 / 5   | 100% |
 | 4     | Opening Doctor              | NOT STARTED | 0 / 4   |   0% |
 | 5     | Tilt & Time Coach           | NOT STARTED | 0 / 4   |   0% |
 | 6     | Groups + Weekly Recap       | NOT STARTED | 0 / 4   |   0% |
 | 7     | Hardening & Production      | NOT STARTED | 0 / 4   |   0% |
 
-**Total: 13 / 34 modules complete**
+**Total: 18 / 34 modules complete**
 
 ---
 
@@ -152,39 +152,49 @@
 
 ---
 
-## Phase 3 — Stockfish Analysis + Recap ⬜
+## Phase 3 — Stockfish Analysis + Recap ✅
 
-### Module 3.1: Python Analysis Service ⬜
-- [ ] FastAPI app with `GET /health`, `POST /analyze/game/{game_id}`, `POST /analyze/backfill/user/{username}`
-- [ ] Direct async Postgres connection (asyncpg)
-- [ ] Pydantic request/response models
+### Module 3.1: Python Analysis Service ✅
+- [x] FastAPI app with `GET /health`, `POST /analyze/game/{game_id}`, `POST /analyze/backfill/user/{username}`
+- [x] Async Postgres connection via SQLAlchemy + asyncpg
+- [x] Pydantic request/response models (`AnalyzeRequest`, `AnalyzeResponse`, `TurningPoint`, `AnalysisSummary`)
+- [x] `pydantic-settings` config with env var support
+- [x] CORS enabled for localhost:3000
+- [x] Lifespan event: engine warm-up on startup, graceful shutdown
 
-### Module 3.2: Stockfish Engine Manager ⬜
-- [ ] UCI process pool for Stockfish instances
-- [ ] FAST config: Threads 1-2, Hash 128MB, movetime 150-300ms / depth 12-14
-- [ ] DEEP config: Threads 2, Hash 256MB, movetime 700-1500ms / depth 18-22
-- [ ] Per-position and per-game timeout enforcement
-- [ ] Crash recovery (kill + restart on hang)
+### Module 3.2: Stockfish Engine Manager ✅
+- [x] Single UCI process via `python-chess` `SimpleEngine`
+- [x] FAST config: movetime 250ms / depth 14
+- [x] DEEP config: movetime 1000ms / depth 20
+- [x] Per-position timeout enforcement (asyncio.wait_for)
+- [x] Crash recovery: auto-restart on EngineTerminatedError or timeout (2 attempts)
+- [x] Stockfish 17 binary bundled at `apps/analysis/bin/stockfish`
 
-### Module 3.3: Critical Position Selection ⬜
-- [ ] PGN parsing + move replay via `python-chess`
-- [ ] Candidate heuristics: checks, captures, promotions, material swings
-- [ ] Sampling: 1 position every 5-7 plies
-- [ ] FAST pass: 8-20 positions per game
-- [ ] Post-analysis: select top 2-5 turning points by eval swing
+### Module 3.3: Critical Position Selection ✅
+- [x] PGN parsing + move replay via `python-chess`
+- [x] Candidate heuristics: checks, captures, promotions + periodic sampling
+- [x] Skips opening book (first 4 plies)
+- [x] Sampling every 6 plies to catch quiet blunders
+- [x] FAST pass: up to 18 positions per game
+- [x] Top-5 turning points selected by eval swing magnitude
 
-### Module 3.4: Analysis Storage ⬜
-- [ ] Write `analysis_turning_points` rows (top 2-5 per game)
-- [ ] Write `analysis_summary` row (accuracy, lessons, notes)
-- [ ] Update `analysis_jobs` status on completion/failure
+### Module 3.4: Analysis Storage ✅
+- [x] Write `analysis_turning_points` rows (top 5 per game, with DELETE + reinsert on re-analysis)
+- [x] Upsert `analysis_summary` (accuracy, key lessons, opening/endgame notes)
+- [x] Update `analysis_jobs` status: queued → running → completed / failed
+- [x] Swing classification: blunder (≥300cp), mistake (≥100cp), inaccuracy (≥50cp), miss (≥40cp)
+- [x] Templated lesson generation from turning points
 
-### Module 3.5: Game Recap UI ⬜
-- [ ] Page: `/games/:id/recap`
-- [ ] Recap card: opening, result, summary
-- [ ] 2-3 turning points with eval bar, played vs best move, PV
-- [ ] Mini board visualization (FEN render)
-- [ ] 2-5 templated lessons
-- [ ] `GET /api/games/:id/recap`
+### Module 3.5: Game Recap UI ✅
+- [x] Page: `/dashboard/games/[id]` — full client-side rendered recap
+- [x] Game header: opening, result, color, opponent, ratings, date
+- [x] Accuracy score bar (0–100%)
+- [x] Key lessons list (up to 5 templated lessons)
+- [x] Evaluation swing line chart (Recharts, eval before/after per turning point)
+- [x] Critical moments cards with category badge, eval before/after, played vs best move, PV
+- [x] "View Recap" link from games list table
+- [x] `GET /api/games/[id]/recap` — fetches game + analysis in one SQL query
+- [x] Unanalyzed state shown with "queued" message
 
 ---
 

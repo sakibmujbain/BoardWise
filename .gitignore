@@ -60,3 +60,8 @@ Thumbs.db
 # ─── Misc project files ─────────────────────────────────
 Chess.pdf
 *.pdf
+
+# Analysis service binary
+apps/analysis/bin/
+# Analysis service env
+apps/analysis/.env

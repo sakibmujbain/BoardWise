@@ -3,6 +3,7 @@ import { Worker } from 'bullmq';
 import { QUEUE_NAMES, JOB_TYPES } from '@chess/shared';
 import { createRedisConnection } from './lib/redis';
 import { handleSyncUser } from './jobs/sync-user';
+import { handleAnalyzeGame } from './jobs/analyze-game';
 
 console.log('[worker] Starting BoardWise Worker...');
 
@@ -32,8 +33,7 @@ const analysisWorker = new Worker(
     switch (job.name) {
       case JOB_TYPES.ANALYZE_GAME_FAST:
       case JOB_TYPES.ANALYZE_GAME_DEEP:
-        console.log(`[worker] Analysis job ${job.name} for game ${job.data.gameId} — not yet implemented`);
-        return;
+        return handleAnalyzeGame(job);
       default:
         console.warn(`[worker] Unknown analysis job: ${job.name}`);
     }

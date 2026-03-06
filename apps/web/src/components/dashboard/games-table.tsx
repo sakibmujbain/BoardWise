@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, BookOpen } from 'lucide-react';
 
 interface Game {
   id: string;
@@ -77,6 +78,7 @@ export function GamesTable({ games, total, page, totalPages }: GamesTableProps) 
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Opening</th>
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Moves</th>
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Result</th>
+              <th className="px-4 py-3 text-left font-medium text-muted-foreground">Recap</th>
             </tr>
           </thead>
           <tbody>
@@ -122,6 +124,15 @@ export function GamesTable({ games, total, page, totalPages }: GamesTableProps) 
                   <span className={cn('font-semibold uppercase text-xs', resultColors[game.result])}>
                     {game.result}
                   </span>
+                </td>
+                <td className="px-4 py-3">
+                  <Link
+                    href={`/dashboard/games/${game.id}`}
+                    className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
+                  >
+                    <BookOpen className="h-3 w-3" />
+                    View
+                  </Link>
                 </td>
               </tr>
             ))}
