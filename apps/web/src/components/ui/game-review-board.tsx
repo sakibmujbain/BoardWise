@@ -219,20 +219,24 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
   const totalPlies = positions.length - 1;
 
   // Build arrows for the current position
+  // Show "move I played" and "best move for that turn" (from previous position), not "next move for opponent"
   const arrows: Arrow[] = [];
-  if (pos.bestMoveUci && pos.bestMoveUci.length >= 4) {
-    arrows.push({
-      startSquare: pos.bestMoveUci.slice(0, 2),
-      endSquare: pos.bestMoveUci.slice(2, 4),
-      color: '#22c55e',
-    });
-  }
-  // Show the move that was played (in red/orange if it wasn't best)
   if (currentPly > 0) {
     const playedUci = pos.movePlayed;
-    const isBest = playedUci === pos.bestMoveUci;
+    const prevPos = positions[currentPly - 1];
+    const bestForThatTurn = prevPos?.bestMoveUci; // best move from the position before this move
+    const isBest = playedUci && bestForThatTurn && playedUci === bestForThatTurn;
+
+    // 1) Best move for that turn (green) — what you should have played
+    if (bestForThatTurn && bestForThatTurn.length >= 4) {
+      arrows.push({
+        startSquare: bestForThatTurn.slice(0, 2),
+        endSquare: bestForThatTurn.slice(2, 4),
+        color: '#22c55e',
+      });
+    }
+    // 2) Move that was actually played (red/orange/yellow/gray if not best)
     if (playedUci && playedUci.length >= 4 && !isBest) {
-      // Show from prev position's perspective — highlight destination square
       arrows.push({
         startSquare: playedUci.slice(0, 2),
         endSquare: playedUci.slice(2, 4),
@@ -242,6 +246,14 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
              : '#94a3b8',
       });
     }
+  }
+  // At start position (ply 0) show best move from here (first move)
+  if (currentPly === 0 && pos.bestMoveUci && pos.bestMoveUci.length >= 4) {
+    arrows.push({
+      startSquare: pos.bestMoveUci.slice(0, 2),
+      endSquare: pos.bestMoveUci.slice(2, 4),
+      color: '#22c55e',
+    });
   }
 
   // Square highlight for last move
@@ -387,13 +399,23 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
                   {formatEval(pos.evalCp, pos.isMate, pos.mateIn)}
                 </strong>
               </span>
-              {pos.bestMoveUci && currentPly < totalPlies && (
+              {currentPly > 0 ? (() => {
+                const prevPos = positions[currentPly - 1];
+                const bestForTurn = prevPos?.bestMoveUci;
+                return bestForTurn ? (
+                  <span>
+                    Best (that turn): <strong className="text-green-600 dark:text-green-400 font-mono">
+                      {bestForTurn}
+                    </strong>
+                  </span>
+                ) : null;
+              })() : pos.bestMoveUci && currentPly < totalPlies ? (
                 <span>
                   Best: <strong className="text-green-600 dark:text-green-400 font-mono">
                     {pos.bestMoveUci}
                   </strong>
                 </span>
-              )}
+              ) : null}
               <span className="text-gray-400">
                 ← → keys
               </span>
@@ -440,8 +462,21 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
         </div>
       </div>
 
-      {/* Best line */}
-      {pos.bestLinePv && currentPly < totalPlies && (
+      {/* Best line — for the turn we're viewing (previous position's PV when after a move) */}
+      {currentPly > 0 ? (() => {
+        const prevPos = positions[currentPly - 1];
+        const pv = prevPos?.bestLinePv;
+        return pv ? (
+          <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg px-4 py-2">
+            <span className="text-xs font-semibold text-green-700 dark:text-green-400 mr-2">
+              Best line (that turn):
+            </span>
+            <span className="text-xs font-mono text-green-800 dark:text-green-300">
+              {pv}
+            </span>
+          </div>
+        ) : null;
+      })() : pos.bestLinePv && currentPly < totalPlies ? (
         <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg px-4 py-2">
           <span className="text-xs font-semibold text-green-700 dark:text-green-400 mr-2">
             Best line:
@@ -450,7 +485,7 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
             {pos.bestLinePv}
           </span>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -5,6 +5,9 @@ import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   Cell, ReferenceLine,
 } from 'recharts';
+import { StatCard } from '@/components/ui/stat-card';
+import { SectionHeader } from '@/components/ui/section-header';
+import { cn } from '@/lib/utils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -84,25 +87,6 @@ const TIME_CLASSES = [
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-      <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">{label}</p>
-      <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{value}</p>
-      {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
-    </div>
-  );
-}
-
-function SectionHeader({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div className="mb-4">
-      <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">{title}</h2>
-      {subtitle && <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{subtitle}</p>}
-    </div>
-  );
-}
-
 function WinRateBar({ data, dataKey = 'winRate', xKey = 'label' }: {
   data: { label: string; winRate: number; games: number }[];
   dataKey?: string;
@@ -119,10 +103,10 @@ function WinRateBar({ data, dataKey = 'winRate', xKey = 'label' }: {
         <Tooltip
           formatter={(v: number | undefined, _n: unknown, props: { payload?: { games?: number } }) => [`${v ?? 0}% (${props.payload?.games ?? 0} games)`, 'Win rate']}
         />
-        <ReferenceLine y={avg} stroke="#6366f1" strokeDasharray="4 2" strokeWidth={1.5} />
+        <ReferenceLine y={avg} stroke="var(--color-primary)" strokeDasharray="4 2" strokeWidth={1.5} />
         <Bar dataKey={dataKey} radius={[4, 4, 0, 0]}>
           {data.map((entry, i) => (
-            <Cell key={i} fill={entry.games < 3 ? '#e5e7eb' : winRateColor(entry.winRate)} />
+            <Cell key={i} fill={entry.games < 3 ? 'var(--color-muted)' : winRateColor(entry.winRate)} />
           ))}
         </Bar>
       </BarChart>
@@ -140,8 +124,8 @@ function HourHeatmap({ hourlyStats }: { hourlyStats: HourlyStat[] }) {
         <div key={offset} className="flex gap-1">
           {hourlyStats.slice(offset, offset + 12).map((h) => {
             const hasData = h.games >= 3;
-            const bg = hasData ? winRateColor(h.winRate) : '#e5e7eb';
-            const opacity = hasData ? 0.3 + (h.games / max) * 0.7 : 0.4;
+            const bg = hasData ? winRateColor(h.winRate) : 'var(--color-muted)';
+            const opacity = hasData ? 0.3 + (h.games / max) * 0.7 : 0.5;
             return (
               <div
                 key={h.hour}
@@ -159,16 +143,16 @@ function HourHeatmap({ hourlyStats }: { hourlyStats: HourlyStat[] }) {
         </div>
       ))}
       {/* Legend */}
-      <div className="flex items-center justify-between text-xs text-gray-400 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground pt-1">
         <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-3 rounded" style={{ backgroundColor: '#ef4444', opacity: 0.8 }} />
+          <span className="inline-block w-3 h-3 rounded bg-loss opacity-80" />
           Low win rate
         </span>
         <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-3 rounded" style={{ backgroundColor: '#22c55e', opacity: 0.8 }} />
+          <span className="inline-block w-3 h-3 rounded bg-win opacity-80" />
           High win rate
         </span>
-        <span className="text-gray-300 dark:text-gray-600">Faded = &lt;3 games</span>
+        <span>Faded = &lt;3 games</span>
       </div>
     </div>
   );
@@ -176,21 +160,25 @@ function HourHeatmap({ hourlyStats }: { hourlyStats: HourlyStat[] }) {
 
 function RecommendationCard({ rec }: { rec: Recommendation }) {
   const borderColor =
-    rec.severity === 'danger' ? 'border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/20'
-    : rec.severity === 'warning' ? 'border-yellow-300 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-900/20'
-    : 'border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-900/20';
+    rec.severity === 'danger'
+      ? 'border-destructive/50 bg-destructive/10'
+      : rec.severity === 'warning'
+        ? 'border-draw/50 bg-draw/10'
+        : 'border-primary/50 bg-primary/10';
   const titleColor =
-    rec.severity === 'danger' ? 'text-red-700 dark:text-red-400'
-    : rec.severity === 'warning' ? 'text-yellow-700 dark:text-yellow-400'
-    : 'text-indigo-700 dark:text-indigo-300';
+    rec.severity === 'danger'
+      ? 'text-destructive'
+      : rec.severity === 'warning'
+        ? 'text-draw'
+        : 'text-primary';
 
   return (
-    <div className={`rounded-xl border p-4 ${borderColor}`}>
+    <div className={cn('rounded-xl border p-4', borderColor)}>
       <div className="flex gap-3 items-start">
         <span className="text-xl shrink-0">{rec.icon}</span>
         <div>
-          <p className={`font-semibold text-sm ${titleColor}`}>{rec.title}</p>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{rec.body}</p>
+          <p className={cn('font-semibold text-sm', titleColor)}>{rec.title}</p>
+          <p className="text-sm text-muted-foreground mt-1">{rec.body}</p>
         </div>
       </div>
     </div>
@@ -198,12 +186,12 @@ function RecommendationCard({ rec }: { rec: Recommendation }) {
 }
 
 function SessionsTable({ sessions }: { sessions: SessionRow[] }) {
-  if (!sessions.length) return <p className="text-sm text-gray-400">No sessions found.</p>;
+  if (!sessions.length) return <p className="text-sm text-muted-foreground">No sessions found.</p>;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase">
+          <tr className="border-b border-border text-xs text-muted-foreground uppercase">
             <th className="pb-2 text-left font-medium">Date</th>
             <th className="pb-2 text-center font-medium">Games</th>
             <th className="pb-2 text-center font-medium">W/D/L</th>
@@ -214,17 +202,17 @@ function SessionsTable({ sessions }: { sessions: SessionRow[] }) {
         </thead>
         <tbody>
           {sessions.slice(0, 15).map((s, i) => (
-            <tr key={i} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50">
-              <td className="py-2 text-gray-600 dark:text-gray-400">
+            <tr key={i} className="border-b border-border last:border-0 hover:bg-secondary/50 transition-colors">
+              <td className="py-2 text-muted-foreground">
                 {new Date(s.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
               </td>
-              <td className="py-2 text-center font-medium">{s.gamesCount}</td>
+              <td className="py-2 text-center font-medium text-foreground">{s.gamesCount}</td>
               <td className="py-2 text-center">
-                <span className="text-green-600">{s.wins}</span>
-                <span className="text-gray-400 mx-0.5">/</span>
-                <span className="text-yellow-600">{s.draws}</span>
-                <span className="text-gray-400 mx-0.5">/</span>
-                <span className="text-red-600">{s.losses}</span>
+                <span className="text-win">{s.wins}</span>
+                <span className="text-muted-foreground mx-0.5">/</span>
+                <span className="text-draw">{s.draws}</span>
+                <span className="text-muted-foreground mx-0.5">/</span>
+                <span className="text-loss">{s.losses}</span>
               </td>
               <td className="py-2 text-center">
                 <span
@@ -234,10 +222,10 @@ function SessionsTable({ sessions }: { sessions: SessionRow[] }) {
                   {s.winRate}%
                 </span>
               </td>
-              <td className={`py-2 text-right font-mono text-sm ${s.ratingChange >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              <td className={cn('py-2 text-right font-mono text-sm', s.ratingChange >= 0 ? 'text-win' : 'text-loss')}>
                 {s.ratingChange >= 0 ? '+' : ''}{s.ratingChange}
               </td>
-              <td className="py-2 text-right text-gray-500 dark:text-gray-400">
+              <td className="py-2 text-right text-muted-foreground">
                 {s.durationMin >= 60
                   ? `${Math.floor(s.durationMin / 60)}h ${s.durationMin % 60}m`
                   : s.durationMin <= 1 ? '< 1 min' : `${s.durationMin}m`}
@@ -270,21 +258,21 @@ export default function TiltCoachPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
       </div>
     );
   }
 
   if (error || !data) {
-    return <div className="p-8 text-center text-red-500">{error ?? 'No data'}</div>;
+    return <div className="p-8 text-center text-destructive">{error ?? 'No data'}</div>;
   }
 
   if (data.totalGames === 0) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-12 text-center">
         <p className="text-4xl mb-4">🎯</p>
-        <h1 className="text-xl font-bold text-gray-800 dark:text-gray-200">No games yet</h1>
-        <p className="text-gray-500 mt-2">Sync your Chess.com games to get tilt analysis.</p>
+        <h1 className="text-xl font-bold text-foreground">No games yet</h1>
+        <p className="text-muted-foreground mt-2">Sync your Chess.com games to get tilt analysis.</p>
       </div>
     );
   }
@@ -294,8 +282,8 @@ export default function TiltCoachPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Tilt & Time Coach</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Tilt & Time Coach</h1>
+          <p className="text-sm text-muted-foreground mt-1">
             Understand when you play your best chess
           </p>
         </div>
@@ -305,11 +293,12 @@ export default function TiltCoachPage() {
             <button
               key={tc.value}
               onClick={() => setTimeClass(tc.value)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              className={cn(
+                'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
                 timeClass === tc.value
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
-              }`}
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-card border border-border text-muted-foreground hover:bg-secondary hover:text-foreground',
+              )}
             >
               {tc.label}
             </button>
@@ -326,11 +315,13 @@ export default function TiltCoachPage() {
       </div>
 
       {/* Smart recommendations */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-        <SectionHeader
-          title="Smart Stop Rules"
-          subtitle="Personalised recommendations based on your patterns"
-        />
+      <div className="rounded-xl border border-border bg-card p-5">
+        <div className="mb-4">
+          <SectionHeader
+            title="Smart Stop Rules"
+            description="Personalised recommendations based on your patterns"
+          />
+        </div>
         <div className="space-y-3">
           {data.recommendations.map((rec, i) => (
             <RecommendationCard key={i} rec={rec} />
@@ -341,17 +332,19 @@ export default function TiltCoachPage() {
       {/* Tilt patterns grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Consecutive loss performance */}
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-          <SectionHeader
-            title="Tilt Patterns"
-            subtitle="Win rate based on prior consecutive losses"
-          />
+        <div className="rounded-xl border border-border bg-card p-5">
+          <div className="mb-4">
+            <SectionHeader
+              title="Tilt Patterns"
+              description="Win rate based on prior consecutive losses"
+            />
+          </div>
           {data.consecutiveLossStats.every((s) => s.games < 3) ? (
-            <p className="text-sm text-gray-400">Not enough data yet.</p>
+            <p className="text-sm text-muted-foreground">Not enough data yet.</p>
           ) : (
             <>
               <WinRateBar data={data.consecutiveLossStats} />
-              <p className="text-xs text-gray-400 mt-2 text-center">
+              <p className="text-xs text-muted-foreground mt-2 text-center">
                 Dashed line = your average. Faded bars = &lt;3 games.
               </p>
             </>
@@ -359,17 +352,19 @@ export default function TiltCoachPage() {
         </div>
 
         {/* Session position fatigue */}
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-          <SectionHeader
-            title="Session Fatigue"
-            subtitle="Win rate by game number within a session"
-          />
+        <div className="rounded-xl border border-border bg-card p-5">
+          <div className="mb-4">
+            <SectionHeader
+              title="Session Fatigue"
+              description="Win rate by game number within a session"
+            />
+          </div>
           {data.sessionPositionStats.every((s) => s.games < 3) ? (
-            <p className="text-sm text-gray-400">Not enough data yet.</p>
+            <p className="text-sm text-muted-foreground">Not enough data yet.</p>
           ) : (
             <>
               <WinRateBar data={data.sessionPositionStats} />
-              <p className="text-xs text-gray-400 mt-2 text-center">
+              <p className="text-xs text-muted-foreground mt-2 text-center">
                 Are you sharper at the start or end of a session?
               </p>
             </>
@@ -380,22 +375,26 @@ export default function TiltCoachPage() {
       {/* Time analysis */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {/* Hour heatmap */}
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-          <SectionHeader
-            title="Best Hours to Play (UTC)"
-            subtitle="Colour = win rate · Brightness = volume"
-          />
+        <div className="rounded-xl border border-border bg-card p-5">
+          <div className="mb-4">
+            <SectionHeader
+              title="Best Hours to Play (UTC)"
+              description="Colour = win rate · Brightness = volume"
+            />
+          </div>
           <HourHeatmap hourlyStats={data.hourlyStats} />
         </div>
 
         {/* Day of week */}
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-          <SectionHeader
-            title="Best Days to Play"
-            subtitle="Win rate by day of the week"
-          />
+        <div className="rounded-xl border border-border bg-card p-5">
+          <div className="mb-4">
+            <SectionHeader
+              title="Best Days to Play"
+              description="Win rate by day of the week"
+            />
+          </div>
           {data.dayStats.every((d) => d.games < 3) ? (
-            <p className="text-sm text-gray-400">Not enough data yet.</p>
+            <p className="text-sm text-muted-foreground">Not enough data yet.</p>
           ) : (
             <WinRateBar data={data.dayStats} />
           )}
@@ -403,11 +402,13 @@ export default function TiltCoachPage() {
       </div>
 
       {/* Recent sessions */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-        <SectionHeader
-          title="Recent Sessions"
-          subtitle="Your last 15 playing sessions"
-        />
+      <div className="rounded-xl border border-border bg-card p-5">
+        <div className="mb-4">
+          <SectionHeader
+            title="Recent Sessions"
+            description="Your last 15 playing sessions"
+          />
+        </div>
         <SessionsTable sessions={data.sessions} />
       </div>
     </div>
