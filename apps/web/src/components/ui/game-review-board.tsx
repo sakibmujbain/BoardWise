@@ -23,6 +23,8 @@ interface GameReviewBoardProps {
   positions: ReviewPosition[];
   playerColor: 'white' | 'black';
   openingName?: string | null;
+  /** When true (e.g. full-screen mode), board and layout use larger dimensions */
+  size?: 'normal' | 'large';
 }
 
 // ─── Classification config ────────────────────────────────────────────────────
@@ -201,11 +203,14 @@ function MoveList({ positions, currentPly, onSelectPly, moveListRef }: MoveListP
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function GameReviewBoard({ positions, playerColor, openingName }: GameReviewBoardProps) {
+export function GameReviewBoard({ positions, playerColor, openingName, size = 'normal' }: GameReviewBoardProps) {
   const [currentPly, setCurrentPly] = useState(0);
   const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>(playerColor);
   const moveListRef = useRef<HTMLDivElement | null>(null);
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
+
+  const boardWidth = size === 'large' ? 520 : 380;
+  const blockHeight = size === 'large' ? 560 : 420;
 
   const pos = positions[currentPly] ?? positions[0];
   if (!pos) return null;
@@ -278,12 +283,12 @@ export function GameReviewBoard({ positions, playerColor, openingName }: GameRev
       )}
 
       {/* Main layout: eval bar + board | move list */}
-      <div className="flex gap-3 items-stretch" style={{ minHeight: 420 }}>
+      <div className="flex gap-3 items-stretch" style={{ minHeight: blockHeight }}>
 
         {/* Eval bar + Board column */}
         <div className="flex gap-2 items-stretch flex-shrink-0">
           {/* Vertical eval bar */}
-          <div style={{ height: 420 }}>
+          <div style={{ height: blockHeight }}>
             <EvalBar evalCp={pos.evalCp} isMate={pos.isMate} mateIn={pos.mateIn} />
           </div>
 
@@ -316,7 +321,7 @@ export function GameReviewBoard({ positions, playerColor, openingName }: GameRev
                   boardStyle: {
                     borderRadius: '8px',
                     boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
-                    width: '380px',
+                    width: `${boardWidth}px`,
                   },
                   darkSquareStyle: { backgroundColor: '#4a7c59' },
                   lightSquareStyle: { backgroundColor: '#f0d9b5' },
@@ -398,7 +403,7 @@ export function GameReviewBoard({ positions, playerColor, openingName }: GameRev
         {/* Move list column */}
         <div
           className="flex flex-col flex-1 min-w-0 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden"
-          style={{ height: 420 }}
+          style={{ height: blockHeight }}
         >
           {/* Header */}
           <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">

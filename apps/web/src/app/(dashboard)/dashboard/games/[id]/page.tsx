@@ -200,6 +200,7 @@ export default function GameReviewPage() {
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [analysisState, setAnalysisState] = useState<AnalysisState>('idle');
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [reviewExpanded, setReviewExpanded] = useState(false);
 
   const hasTriggered = useRef(false);
 
@@ -267,6 +268,78 @@ export default function GameReviewPage() {
     ? 'text-green-600' : data.result === 'loss'
     ? 'text-red-600' : 'text-yellow-600';
 
+  const reviewSection = isAnalyzed && data.positions.length > 0 && (
+    <div className={reviewExpanded ? '' : 'bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5'}>
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+        <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">
+          Move-by-Move Review
+        </h2>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setReviewExpanded((e) => !e)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            title={reviewExpanded ? 'Exit full screen' : 'Expand to full screen'}
+          >
+            {reviewExpanded ? (
+              <>◻ Exit full screen</>
+            ) : (
+              <>⛶ Full screen</>
+            )}
+          </button>
+          <DeepAnalysisButton
+            gameId={gameId}
+            onDone={async () => {
+              const fresh = await fetchReview();
+              if (fresh) setData(fresh);
+            }}
+          />
+        </div>
+      </div>
+      <GameReviewBoard
+        positions={data.positions}
+        playerColor={data.playerColor}
+        openingName={data.openingName}
+      />
+    </div>
+  );
+
+  if (reviewExpanded && isAnalyzed && data.positions.length > 0) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-background">
+        <div className="flex items-center justify-between shrink-0 px-4 py-3 border-b border-border bg-card">
+          <h2 className="text-lg font-semibold text-foreground">Move-by-Move Review</h2>
+          <div className="flex items-center gap-2">
+            <DeepAnalysisButton
+              gameId={gameId}
+              onDone={async () => {
+                const fresh = await fetchReview();
+                if (fresh) setData(fresh);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setReviewExpanded(false)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-sm text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+            >
+              ◻ Exit full screen
+            </button>
+          </div>
+        </div>
+        <div className="flex-1 min-h-0 overflow-auto p-4">
+          <div className="max-w-6xl mx-auto">
+            <GameReviewBoard
+              positions={data.positions}
+              playerColor={data.playerColor}
+              openingName={data.openingName}
+              size="large"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
       {/* Back link */}
@@ -306,27 +379,7 @@ export default function GameReviewPage() {
       )}
 
       {/* Review board */}
-      {isAnalyzed && data.positions.length > 0 && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-          <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">
-              Move-by-Move Review
-            </h2>
-            <DeepAnalysisButton
-              gameId={gameId}
-              onDone={async () => {
-                const fresh = await fetchReview();
-                if (fresh) setData(fresh);
-              }}
-            />
-          </div>
-          <GameReviewBoard
-            positions={data.positions}
-            playerColor={data.playerColor}
-            openingName={data.openingName}
-          />
-        </div>
-      )}
+      {reviewSection}
 
       {/* Summary */}
       {isAnalyzed && data.summary && <SummaryCard summary={data.summary} />}
