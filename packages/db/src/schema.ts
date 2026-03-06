@@ -152,6 +152,30 @@ export const analysisTurningPoints = pgTable(
   ],
 );
 
+export const analysisPositions = pgTable(
+  'analysis_positions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    gameId: uuid('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    ply: integer('ply').notNull(),
+    fen: text('fen').notNull(),
+    movePlayed: varchar('move_played', { length: 10 }),
+    evalCp: integer('eval_cp').notNull().default(0),
+    isMate: boolean('is_mate').notNull().default(false),
+    mateIn: integer('mate_in'),
+    bestMoveUci: varchar('best_move_uci', { length: 10 }),
+    bestLinePv: text('best_line_pv'),
+    classification: varchar('classification', { length: 20 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('analysis_positions_game_ply_idx').on(table.gameId, table.ply),
+    index('analysis_positions_game_id_idx').on(table.gameId),
+  ],
+);
+
 export const analysisSummary = pgTable('analysis_summary', {
   gameId: uuid('game_id')
     .primaryKey()
@@ -232,6 +256,7 @@ export const gamesRelations = relations(games, ({ one, many }) => ({
   user: one(users, { fields: [games.userId], references: [users.id] }),
   analysisJobs: many(analysisJobs),
   turningPoints: many(analysisTurningPoints),
+  positions: many(analysisPositions),
   analysisSummary: one(analysisSummary),
 }));
 
@@ -245,6 +270,10 @@ export const analysisTurningPointsRelations = relations(analysisTurningPoints, (
 
 export const analysisSummaryRelations = relations(analysisSummary, ({ one }) => ({
   game: one(games, { fields: [analysisSummary.gameId], references: [games.id] }),
+}));
+
+export const analysisPositionsRelations = relations(analysisPositions, ({ one }) => ({
+  game: one(games, { fields: [analysisPositions.gameId], references: [games.id] }),
 }));
 
 export const groupsRelations = relations(groups, ({ one, many }) => ({

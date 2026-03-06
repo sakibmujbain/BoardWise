@@ -34,11 +34,10 @@ export async function POST(
   }
 
   try {
-    const res = await fetch(`${ANALYSIS_SERVICE_URL}/analyze/game/${id}`, {
+    // Use the full review endpoint — analyzes every position for the board viewer
+    const res = await fetch(`${ANALYSIS_SERVICE_URL}/analyze/review/${id}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'fast' }),
-      signal: AbortSignal.timeout(180_000),
+      signal: AbortSignal.timeout(300_000),
     });
 
     if (!res.ok) {

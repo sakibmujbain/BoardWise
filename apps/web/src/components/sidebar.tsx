@@ -23,9 +23,9 @@ const navItems = [
   { href: '/dashboard/trends', label: 'Trends', icon: TrendingUp },
   { href: '/dashboard/breakdowns', label: 'Breakdowns', icon: PieChart },
   { href: '/dashboard/openings', label: 'Openings', icon: BookOpen },
-  { href: '/dashboard/tilt', label: 'Tilt Coach', icon: Brain, disabled: true },
-  { href: '/dashboard/recaps', label: 'Recaps', icon: MessageSquare, disabled: true },
-  { href: '/dashboard/groups', label: 'Groups', icon: Users, disabled: true },
+  { href: '/dashboard/tilt', label: 'Tilt Coach', icon: Brain },
+  { href: '/dashboard/recaps', label: 'Recaps', icon: MessageSquare },
+  { href: '/dashboard/groups', label: 'Groups', icon: Users },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 

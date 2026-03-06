@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     deep_movetime_ms: int = 1000
     deep_depth: int = 20
     deep_max_positions: int = 5
+    review_movetime_ms: int = 200
+    review_depth: int = 16
 
     position_timeout_sec: int = 8
     game_timeout_sec: int = 180

@@ -5,6 +5,7 @@ from sqlalchemy import text
 from ..database import get_db
 from ..models.schemas import AnalyzeRequest, AnalyzeResponse, AnalysisMode
 from ..services.analyzer import analyze_game
+from ..services.reviewer import review_game
 
 router = APIRouter(prefix="/analyze", tags=["analysis"])
 
@@ -51,6 +52,27 @@ async def analyze_game_endpoint(
         db=db,
     )
     return result
+
+
+@router.post("/review/{game_id}")
+async def review_game_endpoint(
+    game_id: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Full game review: analyze every position, classify every move.
+    Returns positions_analyzed count. Full data is fetched from /api/games/{id}/review.
+    """
+    game = await _get_game(game_id, db)
+
+    result = await review_game(
+        game_id=game_id,
+        pgn=game.pgn,
+        opening_name=game.opening_name,
+        player_color=game.color,
+        db=db,
+    )
+    return {"game_id": game_id, "positions_analyzed": result["positions_analyzed"], "status": "completed"}
 
 
 @router.post("/backfill/user/{username}")

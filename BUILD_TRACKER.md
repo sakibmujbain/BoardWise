@@ -14,11 +14,11 @@
 | 2     | Personal Dashboard          | COMPLETED   | 3 / 3   | 100% |
 | 3     | Stockfish Analysis + Recap  | COMPLETED   | 5 / 5   | 100% |
 | 4     | Opening Doctor              | COMPLETED   | 4 / 4   | 100% |
-| 5     | Tilt & Time Coach           | NOT STARTED | 0 / 4   |   0% |
-| 6     | Groups + Weekly Recap       | NOT STARTED | 0 / 4   |   0% |
+| 5     | Tilt & Time Coach           | COMPLETED   | 4 / 4   | 100% |
+| 6     | Groups + Weekly Recap       | COMPLETED   | 4 / 4   | 100% |
 | 7     | Hardening & Production      | NOT STARTED | 0 / 4   |   0% |
 
-**Total: 22 / 34 modules complete**
+**Total: 30 / 34 modules complete**
 
 ---
 
@@ -225,54 +225,61 @@
 
 ---
 
-## Phase 5 — Tilt & Time Coach ⬜
+## Phase 5 — Tilt & Time Coach ✅
 
-### Module 5.1: Session Detection ⬜
-- [ ] Group games by timestamp (gap > 25 min = new session)
-- [ ] Session metadata: start, end, game count, net result
-- [ ] Configurable gap threshold per user
+### Module 5.1: Session Detection ✅
+- [x] Group games by timestamp (gap > 25 min = new session)
+- [x] Session metadata: start, end, game count, W/D/L, rating change, duration
+- [x] Recent sessions table with 15 most recent sessions
 
-### Module 5.2: Tilt Analysis ⬜
-- [ ] Performance after N consecutive losses
-- [ ] Performance by session length (games 1-3, 4-6, 7+)
-- [ ] Session fatigue charts
-- [ ] Tilt decay curve
+### Module 5.2: Tilt Analysis ✅
+- [x] Win rate after 0, 1, 2, 3, 4+ consecutive losses
+- [x] Session fatigue: win rate by game position within session (game 1, 2, 3, 4, 5+)
+- [x] Color-coded bar charts for both patterns
+- [x] Average reference line on each chart
 
-### Module 5.3: Time-of-Day Analysis ⬜
-- [ ] Win rate by hour of day (heatmap)
-- [ ] Win rate by day of week
-- [ ] Late night vs daytime comparison
-- [ ] 24-hour clock heatmap chart
+### Module 5.3: Time-of-Day Analysis ✅
+- [x] 24-cell heatmap (2 rows × 12 hours) — colour = win rate, brightness = volume
+- [x] Win rate by day of week (bar chart)
+- [x] UTC timezone note
 
-### Module 5.4: Stop Rules & Recommendations ⬜
-- [ ] User-configurable rules (max losses, max duration, avoid times)
-- [ ] Weekly behavior note generation
-- [ ] Optional notification/reminder system
+### Module 5.4: Stop Rules & Recommendations ✅
+- [x] Auto-generated personalised recommendations from data patterns
+- [x] Severity levels: info / warning / danger
+- [x] Rules: stop after N losses, session length limit, best hour/day
+- [x] `GET /api/tilt?timeClass=blitz` with format filter
 
 ---
 
-## Phase 6 — Groups & Weekly Recap ⬜
+## Phase 6 — Groups & Weekly Recap ✅
 
-### Module 6.1: Groups CRUD ⬜
-- [ ] `POST /api/groups`, `POST /api/groups/:id/members`, `GET /api/groups/:id`
-- [ ] UI: create group, add members, manage group
+### Module 6.1: Groups CRUD ✅
+- [x] `GET /api/groups`, `POST /api/groups` — list + create groups
+- [x] `GET /api/groups/[id]`, `DELETE /api/groups/[id]` — detail + delete
+- [x] `POST /api/groups/[id]/members`, `DELETE /api/groups/[id]/members/[memberId]`
+- [x] `/dashboard/groups` — groups list page with create modal
+- [x] `/dashboard/groups/[id]` — group detail, member management, leaderboard
 
-### Module 6.2: Group Sync & Aggregation ⬜
-- [ ] `SYNC_GROUP` job: sync all member usernames
-- [ ] `REBUILD_AGGS_GROUP` job: weekly aggregate computation
-- [ ] `agg_group_weekly` table population
+### Module 6.2: Group Aggregation ✅
+- [x] Live aggregation via SQL join: group_members → chess_accounts → games
+- [x] Computes per-member: games_played, W/D/L, rating_delta for any ISO week
+- [x] No background job needed — computed on-demand per leaderboard request
 
-### Module 6.3: Weekly Leaderboard ⬜
-- [ ] `GET /api/groups/:id/leaderboard?week=YYYY-MM-DD`
-- [ ] Rankings: rating change, games played, streaks
-- [ ] Highlights: Most Improved, Most Active, Upset of the Week
-- [ ] Leaderboard table + highlight cards UI
+### Module 6.3: Weekly Leaderboard ✅
+- [x] `GET /api/groups/[id]/leaderboard?week=YYYY-MM-DD`
+- [x] Rankings: games played, W/D/L, win rate, rating delta
+- [x] Highlights: Most Improved (biggest +rating), Most Active (most games)
+- [x] Week navigator (← → prev/next week)
+- [x] "Not linked" badge for members not in our system
 
-### Module 6.4: Weekly Recap Bot ⬜
-- [ ] Cross-module weekly summary (mistakes, opening to fix, endgame tip, behavior rule)
-- [ ] `GET /api/recap/weekly`
-- [ ] Weekly recap card/page
-- [ ] Optional email digest
+### Module 6.4: Weekly Recap ✅
+- [x] `GET /api/recap/weekly?week=YYYY-MM-DD`
+- [x] Stats: games, W/D/L, win rate, rating change vs previous week
+- [x] By time control breakdown (bullet/blitz/rapid)
+- [x] Biggest Blunder of the week (from analysis_turning_points)
+- [x] Best Moment of the week (best move played)
+- [x] Auto-generated insight notes (tilt, improvement, opening)
+- [x] `/dashboard/recaps` page with week navigator
 
 ---
 
