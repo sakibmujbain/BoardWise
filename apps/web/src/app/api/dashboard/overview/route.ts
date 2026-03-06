@@ -1,0 +1,117 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { db, games } from '@chess/db';
+import { eq, and, gte, lte, desc, sql, SQL } from 'drizzle-orm';
+
+function buildConditions(userId: string, params: URLSearchParams): SQL[] {
+  const conditions: SQL[] = [eq(games.userId, userId)];
+  const timeClass = params.get('timeClass');
+  if (timeClass) conditions.push(eq(games.timeClass, timeClass as 'bullet' | 'blitz' | 'rapid' | 'daily'));
+  const dateFrom = params.get('dateFrom');
+  if (dateFrom) conditions.push(gte(games.endTime, new Date(dateFrom)));
+  const dateTo = params.get('dateTo');
+  if (dateTo) conditions.push(lte(games.endTime, new Date(dateTo)));
+  return conditions;
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const params = request.nextUrl.searchParams;
+    const userId = session.user.id;
+    const where = and(...buildConditions(userId, params));
+
+    // W/D/L counts
+    const resultCounts = await db
+      .select({
+        result: games.result,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(games)
+      .where(where)
+      .groupBy(games.result);
+
+    const wins = resultCounts.find((r) => r.result === 'win')?.count ?? 0;
+    const draws = resultCounts.find((r) => r.result === 'draw')?.count ?? 0;
+    const losses = resultCounts.find((r) => r.result === 'loss')?.count ?? 0;
+    const totalGames = wins + draws + losses;
+
+    // Latest rating per time class (most recent game's playerRating)
+    const timeClasses = ['bullet', 'blitz', 'rapid', 'daily'] as const;
+    const ratings: Record<string, number | null> = {};
+
+    for (const tc of timeClasses) {
+      const [latest] = await db
+        .select({ playerRating: games.playerRating })
+        .from(games)
+        .where(and(eq(games.userId, userId), eq(games.timeClass, tc)))
+        .orderBy(desc(games.endTime))
+        .limit(1);
+      ratings[tc] = latest?.playerRating ?? null;
+    }
+
+    // Rating delta over filtered period (last rating minus first rating)
+    const [firstGame] = await db
+      .select({ playerRating: games.playerRating, timeClass: games.timeClass })
+      .from(games)
+      .where(where)
+      .orderBy(games.endTime)
+      .limit(1);
+
+    const [lastGame] = await db
+      .select({ playerRating: games.playerRating, timeClass: games.timeClass })
+      .from(games)
+      .where(where)
+      .orderBy(desc(games.endTime))
+      .limit(1);
+
+    const ratingDelta =
+      firstGame && lastGame ? lastGame.playerRating - firstGame.playerRating : 0;
+
+    // Recent form: last 20 games
+    const recentGames = await db
+      .select({ result: games.result })
+      .from(games)
+      .where(eq(games.userId, userId))
+      .orderBy(desc(games.endTime))
+      .limit(20);
+
+    const recentWins = recentGames.filter((g) => g.result === 'win').length;
+    const recentDraws = recentGames.filter((g) => g.result === 'draw').length;
+    const recentLosses = recentGames.filter((g) => g.result === 'loss').length;
+
+    // Win/loss streak (current)
+    let currentStreak = 0;
+    let streakType: 'win' | 'loss' | null = null;
+    for (const g of recentGames) {
+      if (streakType === null) {
+        if (g.result === 'win' || g.result === 'loss') {
+          streakType = g.result;
+          currentStreak = 1;
+        }
+      } else if (g.result === streakType) {
+        currentStreak++;
+      } else {
+        break;
+      }
+    }
+
+    return NextResponse.json({
+      ratings,
+      totalGames,
+      wins,
+      draws,
+      losses,
+      winRate: totalGames > 0 ? Math.round((wins / totalGames) * 100) : 0,
+      ratingDelta,
+      recentForm: { wins: recentWins, draws: recentDraws, losses: recentLosses },
+      currentStreak: { count: currentStreak, type: streakType },
+    });
+  } catch (err) {
+    console.error('Dashboard overview error:', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}

@@ -6,6 +6,8 @@ import { signOut } from 'next-auth/react';
 import {
   LayoutDashboard,
   Swords,
+  TrendingUp,
+  PieChart,
   BookOpen,
   Brain,
   MessageSquare,
@@ -18,6 +20,8 @@ import { cn } from '@/lib/utils';
 const navItems = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { href: '/dashboard/games', label: 'Games', icon: Swords },
+  { href: '/dashboard/trends', label: 'Trends', icon: TrendingUp },
+  { href: '/dashboard/breakdowns', label: 'Breakdowns', icon: PieChart },
   { href: '/dashboard/openings', label: 'Openings', icon: BookOpen, disabled: true },
   { href: '/dashboard/tilt', label: 'Tilt Coach', icon: Brain, disabled: true },
   { href: '/dashboard/recaps', label: 'Recaps', icon: MessageSquare, disabled: true },

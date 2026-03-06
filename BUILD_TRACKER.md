@@ -11,14 +11,14 @@
 |-------|-----------------------------|-------------|---------|------|
 | 0     | Project Scaffolding         | COMPLETED   | 4 / 4   | 100% |
 | 1     | Auth + Account + Game Sync  | COMPLETED   | 6 / 6   | 100% |
-| 2     | Personal Dashboard          | NOT STARTED | 0 / 3   |   0% |
+| 2     | Personal Dashboard          | COMPLETED   | 3 / 3   | 100% |
 | 3     | Stockfish Analysis + Recap  | NOT STARTED | 0 / 5   |   0% |
 | 4     | Opening Doctor              | NOT STARTED | 0 / 4   |   0% |
 | 5     | Tilt & Time Coach           | NOT STARTED | 0 / 4   |   0% |
 | 6     | Groups + Weekly Recap       | NOT STARTED | 0 / 4   |   0% |
 | 7     | Hardening & Production      | NOT STARTED | 0 / 4   |   0% |
 
-**Total: 10 / 34 modules complete**
+**Total: 13 / 34 modules complete**
 
 ---
 
