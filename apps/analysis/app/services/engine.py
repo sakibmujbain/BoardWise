@@ -16,10 +16,12 @@ class EngineManager:
     def _spawn(self) -> chess.engine.SimpleEngine:
         path = settings.get_stockfish_path()
         engine = chess.engine.SimpleEngine.popen_uci(path)
-        engine.configure({
-            "Threads": settings.stockfish_threads,
-            "Hash": settings.stockfish_hash_mb,
-        })
+        engine.configure(
+            {
+                "Threads": settings.stockfish_threads,
+                "Hash": settings.stockfish_hash_mb,
+            }
+        )
         return engine
 
     async def get_engine(self) -> chess.engine.SimpleEngine:
@@ -69,7 +71,9 @@ class EngineManager:
                     # engine.analyse without multipv returns a single InfoDict
                     return result
                 except (TimeoutError, chess.engine.EngineTerminatedError) as e:
-                    print(f"[engine] Attempt {attempt+1} failed ({type(e).__name__}), restarting...")
+                    print(
+                        f"[engine] Attempt {attempt + 1} failed ({type(e).__name__}), restarting..."
+                    )
                     await self._restart()
                 except Exception as e:
                     print(f"[engine] Unexpected error: {e}")

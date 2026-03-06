@@ -112,6 +112,7 @@ async def backfill_user(
 
     async def run_backfill():
         from ..database import AsyncSessionLocal
+
         for gid in game_ids:
             async with AsyncSessionLocal() as session:
                 try:
@@ -131,8 +132,11 @@ async def backfill_user(
                         )
                         await session.commit()
                         await analyze_game(
-                            game_id=gid, pgn=row.pgn, mode=mode,
-                            opening_name=row.opening_name, player_color=row.color,
+                            game_id=gid,
+                            pgn=row.pgn,
+                            mode=mode,
+                            opening_name=row.opening_name,
+                            player_color=row.color,
                             db=session,
                         )
                 except Exception as e:

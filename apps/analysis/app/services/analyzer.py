@@ -1,4 +1,3 @@
-
 import chess
 import chess.engine
 from sqlalchemy import text
@@ -96,13 +95,20 @@ async def analyze_game(
         else:
             # For DEEP: re-analyze existing turning points
             existing = await db.execute(
-                text("SELECT ply, fen, played_move_uci, swing_cp FROM analysis_turning_points WHERE game_id = :gid"),
+                text(
+                    "SELECT ply, fen, played_move_uci, swing_cp FROM analysis_turning_points WHERE game_id = :gid"
+                ),
                 {"gid": game_id},
             )
             rows = existing.fetchall()
             candidates = [
-                {"ply": r.ply, "fen": r.fen, "move_uci": r.played_move_uci,
-                 "board_before": chess.Board(r.fen), "swing_cp": r.swing_cp}
+                {
+                    "ply": r.ply,
+                    "fen": r.fen,
+                    "move_uci": r.played_move_uci,
+                    "board_before": chess.Board(r.fen),
+                    "swing_cp": r.swing_cp,
+                }
                 for r in rows
             ]
             candidates = select_positions_for_deep(candidates, settings.deep_max_positions)
@@ -163,17 +169,19 @@ async def analyze_game(
             pv_str = " ".join(m.uci() for m in best_move_info[:4]) if best_move_info else None
 
             if abs(swing) >= 40:  # only record meaningful swings
-                turning_points.append(TurningPoint(
-                    ply=candidate["ply"],
-                    fen=candidate["fen"],
-                    eval_before_cp=eval_before,
-                    eval_after_cp=eval_after,
-                    swing_cp=swing,
-                    played_move_uci=move_uci,
-                    best_move_uci=best_move_uci,
-                    best_line_pv=pv_str,
-                    category=categorize_swing(swing),
-                ))
+                turning_points.append(
+                    TurningPoint(
+                        ply=candidate["ply"],
+                        fen=candidate["fen"],
+                        eval_before_cp=eval_before,
+                        eval_after_cp=eval_after,
+                        swing_cp=swing,
+                        played_move_uci=move_uci,
+                        best_move_uci=best_move_uci,
+                        best_line_pv=pv_str,
+                        category=categorize_swing(swing),
+                    )
+                )
 
         # Keep top 5 by absolute swing
         turning_points.sort(key=lambda t: abs(t.swing_cp), reverse=True)
@@ -244,10 +252,16 @@ async def _save_results(
                         :pm, :bm, :pv, :cat)
             """),
             {
-                "game_id": game_id, "ply": tp.ply, "fen": tp.fen,
-                "ebc": tp.eval_before_cp, "eac": tp.eval_after_cp, "scp": tp.swing_cp,
-                "pm": tp.played_move_uci, "bm": tp.best_move_uci,
-                "pv": tp.best_line_pv, "cat": tp.category,
+                "game_id": game_id,
+                "ply": tp.ply,
+                "fen": tp.fen,
+                "ebc": tp.eval_before_cp,
+                "eac": tp.eval_after_cp,
+                "scp": tp.swing_cp,
+                "pm": tp.played_move_uci,
+                "bm": tp.best_move_uci,
+                "pv": tp.best_line_pv,
+                "cat": tp.category,
             },
         )
 

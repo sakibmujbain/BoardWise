@@ -60,12 +60,14 @@ def select_positions_for_fast(
             include = True
 
         if include:
-            candidates.append({
-                "ply": ply,
-                "fen": board.fen(),
-                "move_uci": move.uci(),
-                "board_before": board.copy(),
-            })
+            candidates.append(
+                {
+                    "ply": ply,
+                    "fen": board.fen(),
+                    "move_uci": move.uci(),
+                    "board_before": board.copy(),
+                }
+            )
 
         board.push(move)
 

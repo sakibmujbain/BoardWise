@@ -19,24 +19,26 @@ from ..services.engine import engine_manager
 # ─── Classification ──────────────────────────────────────────────────────────
 
 CLASSIFICATION_THRESHOLDS = [
-    (-50, "brilliant"),   # gained ≥50cp beyond expected
-    (10,  "best"),        # within 10cp of best (same as engine's choice or close)
-    (30,  "excellent"),
+    (-50, "brilliant"),  # gained ≥50cp beyond expected
+    (10, "best"),  # within 10cp of best (same as engine's choice or close)
+    (30, "excellent"),
     (100, "good"),
     (200, "inaccuracy"),
     (300, "mistake"),
 ]
 
 
-def classify_move(eval_before_cp: int, eval_after_cp: int, is_white_turn: bool, is_best: bool) -> str:
+def classify_move(
+    eval_before_cp: int, eval_after_cp: int, is_white_turn: bool, is_best: bool
+) -> str:
     """
     Classify a move by how much eval was lost (from the moving side's perspective).
     eval_before/after are always from WHITE's absolute perspective (+ = white winning).
     """
     if is_white_turn:
-        loss_cp = eval_before_cp - eval_after_cp   # positive = white lost eval
+        loss_cp = eval_before_cp - eval_after_cp  # positive = white lost eval
     else:
-        loss_cp = eval_after_cp - eval_before_cp   # positive = black lost eval
+        loss_cp = eval_after_cp - eval_before_cp  # positive = black lost eval
 
     if loss_cp <= -50:
         return "brilliant"
@@ -51,7 +53,9 @@ def classify_move(eval_before_cp: int, eval_after_cp: int, is_white_turn: bool, 
     return "blunder"
 
 
-def score_to_absolute_cp(info: chess.engine.InfoDict, board: chess.Board) -> tuple[int, bool, int | None]:
+def score_to_absolute_cp(
+    info: chess.engine.InfoDict, board: chess.Board
+) -> tuple[int, bool, int | None]:
     """
     Return (eval_cp, is_mate, mate_in) always from WHITE's perspective.
     mate_in > 0 → white mates; mate_in < 0 → black mates.
@@ -72,13 +76,14 @@ def score_to_absolute_cp(info: chess.engine.InfoDict, board: chess.Board) -> tup
 
 # ─── Main review pipeline ─────────────────────────────────────────────────────
 
+
 async def review_game(
     game_id: str,
     pgn: str,
     opening_name: str | None,
     player_color: str,
     db: AsyncSession,
-    mode: str = "review",   # "review" or "deep_review"
+    mode: str = "review",  # "review" or "deep_review"
 ) -> dict:
     """
     Analyze every position in the game. Returns summary dict compatible with
@@ -95,19 +100,23 @@ async def review_game(
     # Build position list: each entry is the state AFTER the move
     # ply 0 = starting position (no move played yet)
     position_records: list[dict] = []
-    position_records.append({
-        "ply": 0,
-        "fen": board.fen(),
-        "move_played": None,
-    })
+    position_records.append(
+        {
+            "ply": 0,
+            "fen": board.fen(),
+            "move_played": None,
+        }
+    )
     for move in all_moves:
         move_uci = move.uci()
         board.push(move)
-        position_records.append({
-            "ply": len(position_records),
-            "fen": board.fen(),
-            "move_played": move_uci,
-        })
+        position_records.append(
+            {
+                "ply": len(position_records),
+                "fen": board.fen(),
+                "move_played": move_uci,
+            }
+        )
 
     # ── Stockfish analysis ──
     analyzed: list[dict] = []
@@ -120,8 +129,17 @@ async def review_game(
         )
 
         if info is None:
-            analyzed.append({**rec, "eval_cp": 0, "is_mate": False, "mate_in": None,
-                              "best_move_uci": None, "best_line_pv": None, "classification": None})
+            analyzed.append(
+                {
+                    **rec,
+                    "eval_cp": 0,
+                    "is_mate": False,
+                    "mate_in": None,
+                    "best_move_uci": None,
+                    "best_line_pv": None,
+                    "classification": None,
+                }
+            )
             continue
 
         eval_cp, is_mate, mate_in = score_to_absolute_cp(info, board_pos)
@@ -129,15 +147,17 @@ async def review_game(
         best_move_uci = pv[0].uci() if pv else None
         best_line_pv = " ".join(m.uci() for m in pv[:6]) if pv else None
 
-        analyzed.append({
-            **rec,
-            "eval_cp": eval_cp,
-            "is_mate": is_mate,
-            "mate_in": mate_in,
-            "best_move_uci": best_move_uci,
-            "best_line_pv": best_line_pv,
-            "classification": None,  # filled below
-        })
+        analyzed.append(
+            {
+                **rec,
+                "eval_cp": eval_cp,
+                "is_mate": is_mate,
+                "mate_in": mate_in,
+                "best_move_uci": best_move_uci,
+                "best_line_pv": best_line_pv,
+                "classification": None,  # filled below
+            }
+        )
 
     # ── Classify each move ──
     for i, pos in enumerate(analyzed):
@@ -174,7 +194,9 @@ async def review_game(
     lessons = _generate_lessons(turning_points, opening_name)
 
     # ── Persist summary + turning points ──
-    await _save_summary_and_turning_points(game_id, turning_points, accuracy, lessons, opening_name, db)
+    await _save_summary_and_turning_points(
+        game_id, turning_points, accuracy, lessons, opening_name, db
+    )
 
     return {
         "positions_analyzed": len(analyzed),
@@ -185,6 +207,7 @@ async def review_game(
 
 
 # ─── Helpers ─────────────────────────────────────────────────────────────────
+
 
 def _derive_turning_points(analyzed: list[dict], player_color: str) -> list[dict]:
     """Pick the worst moves (blunders/mistakes) for the summary turning points section."""
@@ -210,20 +233,25 @@ def _derive_turning_points(analyzed: list[dict], player_color: str) -> list[dict
         def cap(v: int) -> int:
             return max(-2000, min(2000, v))
 
-        swing = cap(prev["eval_cp"]) - cap(pos["eval_cp"]) if is_white_turn \
+        swing = (
+            cap(prev["eval_cp"]) - cap(pos["eval_cp"])
+            if is_white_turn
             else cap(pos["eval_cp"]) - cap(prev["eval_cp"])
+        )
 
-        candidates.append({
-            "ply": i,
-            "fen": prev["fen"],  # position BEFORE the bad move
-            "eval_before_cp": cap(prev["eval_cp"]),
-            "eval_after_cp": cap(pos["eval_cp"]),
-            "swing_cp": swing,
-            "played_move_uci": pos["move_played"],
-            "best_move_uci": prev.get("best_move_uci") or pos["move_played"],
-            "best_line_pv": prev.get("best_line_pv"),
-            "category": pos["classification"],
-        })
+        candidates.append(
+            {
+                "ply": i,
+                "fen": prev["fen"],  # position BEFORE the bad move
+                "eval_before_cp": cap(prev["eval_cp"]),
+                "eval_after_cp": cap(pos["eval_cp"]),
+                "swing_cp": swing,
+                "played_move_uci": pos["move_played"],
+                "best_move_uci": prev.get("best_move_uci") or pos["move_played"],
+                "best_line_pv": prev.get("best_line_pv"),
+                "category": pos["classification"],
+            }
+        )
 
     # Sort by swing magnitude, keep top 5
     candidates.sort(key=lambda c: abs(c["swing_cp"]), reverse=True)
@@ -339,10 +367,15 @@ async def _save_summary_and_turning_points(
             """),
             {
                 "gid": game_id,
-                "ply": tp["ply"], "fen": tp["fen"],
-                "ebc": tp["eval_before_cp"], "eac": tp["eval_after_cp"], "scp": tp["swing_cp"],
-                "pm": tp["played_move_uci"], "bm": tp["best_move_uci"],
-                "pv": tp["best_line_pv"], "cat": tp["category"],
+                "ply": tp["ply"],
+                "fen": tp["fen"],
+                "ebc": tp["eval_before_cp"],
+                "eac": tp["eval_after_cp"],
+                "scp": tp["swing_cp"],
+                "pm": tp["played_move_uci"],
+                "bm": tp["best_move_uci"],
+                "pv": tp["best_line_pv"],
+                "cat": tp["category"],
             },
         )
 

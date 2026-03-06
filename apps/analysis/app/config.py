@@ -34,7 +34,11 @@ class Settings(BaseSettings):
         if self.stockfish_path:
             return self.stockfish_path
         # auto-detect
-        for candidate in ["/usr/games/stockfish", "/usr/bin/stockfish", "/opt/homebrew/bin/stockfish"]:
+        for candidate in [
+            "/usr/games/stockfish",
+            "/usr/bin/stockfish",
+            "/opt/homebrew/bin/stockfish",
+        ]:
             if shutil.which(candidate) or __import__("os").path.isfile(candidate):
                 return candidate
         found = shutil.which("stockfish")
