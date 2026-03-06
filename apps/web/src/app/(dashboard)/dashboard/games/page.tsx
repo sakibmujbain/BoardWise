@@ -31,7 +31,7 @@ interface GamesResponse {
 
 function GamesContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
+  const _router = useRouter();
   const [data, setData] = useState<GamesResponse | null>(null);
   const [loading, setLoading] = useState(true);
 

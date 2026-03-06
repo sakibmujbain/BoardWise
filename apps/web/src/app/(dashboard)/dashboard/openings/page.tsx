@@ -249,7 +249,7 @@ export default function OpeningsPage() {
     return b.losses - a.losses;
   });
 
-  const totalGames = openings.reduce((s, o) => s + o.games, 0);
+  const _totalGames = openings.reduce((s, o) => s + o.games, 0);
   const leakCount = data?.leaks.length ?? 0;
   const bestOpening = [...openings].sort((a, b) => b.win_rate - a.win_rate)[0];
   const worstOpening = [...openings].sort((a, b) => a.win_rate - b.win_rate)[0];
