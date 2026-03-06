@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
-import type { Arrow } from 'react-chessboard/dist/types';
+type Arrow = { startSquare: string; endSquare: string; color: string };
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -90,10 +90,10 @@ function getMovesSan(positions: ReviewPosition[]): string[] {
   if (positions.length < 2) return sans;
 
   // Reconstruct SANs by replaying moves
-  const startFen = positions[0].fen;
+  const startFen = positions[0]!.fen;
   const chess = new Chess(startFen);
   for (let i = 1; i < positions.length; i++) {
-    const uci = positions[i].movePlayed;
+    const uci = positions[i]!.movePlayed;
     if (!uci) { sans.push(''); continue; }
     try {
       const result = chess.move({
@@ -418,14 +418,15 @@ export function GameReviewBoard({ positions, playerColor, openingName }: GameRev
 
           {/* Legend */}
           <div className="px-3 py-2 border-t border-gray-100 dark:border-gray-800 flex flex-wrap gap-x-3 gap-y-1">
-            {(['brilliant', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'] as const).map((k) => (
-              <span key={k} className="text-[10px] flex items-center gap-0.5 text-gray-500 dark:text-gray-400">
-                <span style={{ color: CLASS_CONFIG[k].color }} className="font-bold">
-                  {CLASS_CONFIG[k].label}
+            {(['brilliant', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'] as const).map((k) => {
+              const cfg = CLASS_CONFIG[k]!;
+              return (
+                <span key={k} className="text-[10px] flex items-center gap-0.5 text-gray-500 dark:text-gray-400">
+                  <span style={{ color: cfg.color }} className="font-bold">{cfg.label}</span>
+                  {cfg.badge}
                 </span>
-                {CLASS_CONFIG[k].badge}
-              </span>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

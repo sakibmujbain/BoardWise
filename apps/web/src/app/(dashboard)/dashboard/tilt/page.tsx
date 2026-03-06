@@ -117,7 +117,7 @@ function WinRateBar({ data, dataKey = 'winRate', xKey = 'label' }: {
         <XAxis dataKey={xKey} tick={{ fontSize: 11 }} />
         <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} tickFormatter={(v) => `${v}%`} />
         <Tooltip
-          formatter={(v: number, _n, props) => [`${v}% (${props.payload.games} games)`, 'Win rate']}
+          formatter={(v: number | undefined, _n: unknown, props: { payload?: { games?: number } }) => [`${v ?? 0}% (${props.payload?.games ?? 0} games)`, 'Win rate']}
         />
         <ReferenceLine y={avg} stroke="#6366f1" strokeDasharray="4 2" strokeWidth={1.5} />
         <Bar dataKey={dataKey} radius={[4, 4, 0, 0]}>

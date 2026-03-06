@@ -37,16 +37,16 @@ function computeSessions(games: RawGame[]): Session[] {
   if (!games.length) return [];
 
   const sessions: Session[] = [];
-  let bucket: RawGame[] = [games[0]];
+  let bucket: RawGame[] = [games[0]!];
 
   for (let i = 1; i < games.length; i++) {
-    const prev = new Date(games[i - 1].end_time).getTime();
-    const curr = new Date(games[i].end_time).getTime();
+    const prev = new Date(games[i - 1]!.end_time).getTime();
+    const curr = new Date(games[i]!.end_time).getTime();
     if (curr - prev > SESSION_GAP_MS) {
       sessions.push(buildSession(bucket));
       bucket = [];
     }
-    bucket.push(games[i]);
+    bucket.push(games[i]!);
   }
   if (bucket.length) sessions.push(buildSession(bucket));
 
@@ -57,16 +57,16 @@ function buildSession(games: RawGame[]): Session {
   const wins = games.filter((g) => g.result === 'win').length;
   const losses = games.filter((g) => g.result === 'loss').length;
   const draws = games.filter((g) => g.result === 'draw').length;
-  const ratingStart = games[0].player_rating;
-  const ratingEnd = games[games.length - 1].player_rating;
+  const ratingStart = games[0]!.player_rating;
+  const ratingEnd = games[games.length - 1]!.player_rating;
   const durationMin = Math.round(
-    (new Date(games[games.length - 1].end_time).getTime() -
-      new Date(games[0].end_time).getTime()) /
+    (new Date(games[games.length - 1]!.end_time).getTime() -
+      new Date(games[0]!.end_time).getTime()) /
       60_000
   );
   return {
-    startedAt: games[0].end_time,
-    endedAt: games[games.length - 1].end_time,
+    startedAt: games[0]!.end_time,
+    endedAt: games[games.length - 1]!.end_time,
     gamesCount: games.length,
     wins,
     losses,
@@ -95,9 +95,9 @@ function computeConsecutiveLossStats(games: RawGame[]): ConsecLossStat[] {
   let consec = 0;
   for (const g of games) {
     const key = Math.min(consec, 4);
-    buckets[key].games++;
+    buckets[key]!.games++;
     if (g.result === 'win') {
-      buckets[key].wins++;
+      buckets[key]!.wins++;
       consec = 0;
     } else if (g.result === 'loss') {
       consec++;
@@ -106,10 +106,10 @@ function computeConsecutiveLossStats(games: RawGame[]): ConsecLossStat[] {
     }
   }
 
-  const labels = ['Fresh start', 'After 1 loss', 'After 2 losses', 'After 3 losses', 'After 4+ losses'];
+  const labels: string[] = ['Fresh start', 'After 1 loss', 'After 2 losses', 'After 3 losses', 'After 4+ losses'];
   return Object.entries(buckets).map(([k, v]) => ({
     afterNLosses: Number(k),
-    label: labels[Number(k)],
+    label: labels[Number(k)] ?? String(k),
     games: v.games,
     wins: v.wins,
     winRate: v.games > 0 ? Math.round((v.wins / v.games) * 100) : 0,
@@ -133,15 +133,15 @@ function computeSessionPositionStats(sessions: Session[]): SessionPositionStat[]
   for (const s of sessions) {
     s.games.forEach((g, idx) => {
       const pos = Math.min(idx + 1, 5);
-      buckets[pos].games++;
-      if (g.result === 'win') buckets[pos].wins++;
+      buckets[pos]!.games++;
+      if (g.result === 'win') buckets[pos]!.wins++;
     });
   }
 
-  const labels = ['Game 1', 'Game 2', 'Game 3', 'Game 4', 'Game 5+'];
+  const labels: string[] = ['Game 1', 'Game 2', 'Game 3', 'Game 4', 'Game 5+'];
   return Object.entries(buckets).map(([k, v]) => ({
     position: Number(k),
-    label: labels[Number(k) - 1],
+    label: labels[Number(k) - 1] ?? String(k),
     games: v.games,
     wins: v.wins,
     winRate: v.games > 0 ? Math.round((v.wins / v.games) * 100) : 0,
@@ -172,8 +172,8 @@ function computeHourlyStats(games: RawGame[]): HourlyStat[] {
 
   for (const g of games) {
     const h = new Date(g.end_time).getUTCHours();
-    buckets[h].games++;
-    if (g.result === 'win') buckets[h].wins++;
+    buckets[h]!.games++;
+    if (g.result === 'win') buckets[h]!.wins++;
   }
 
   return Object.entries(buckets).map(([k, v]) => ({
@@ -186,7 +186,7 @@ function computeHourlyStats(games: RawGame[]): HourlyStat[] {
 }
 
 function computeDayStats(games: RawGame[]): DayStat[] {
-  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const dayLabels: string[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const buckets: Record<number, { games: number; wins: number }> = {};
   for (let d = 0; d < 7; d++) buckets[d] = { games: 0, wins: 0 };
 
@@ -194,13 +194,13 @@ function computeDayStats(games: RawGame[]): DayStat[] {
     // getUTCDay(): 0=Sun … 6=Sat → convert to Mon=0
     const utcDay = new Date(g.end_time).getUTCDay();
     const d = utcDay === 0 ? 6 : utcDay - 1;
-    buckets[d].games++;
-    if (g.result === 'win') buckets[d].wins++;
+    buckets[d]!.games++;
+    if (g.result === 'win') buckets[d]!.wins++;
   }
 
   return Object.entries(buckets).map(([k, v]) => ({
     day: Number(k),
-    label: dayLabels[Number(k)],
+    label: dayLabels[Number(k)] ?? String(k),
     games: v.games,
     wins: v.wins,
     winRate: v.games > 0 ? Math.round((v.wins / v.games) * 100) : 0,

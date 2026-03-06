@@ -51,9 +51,9 @@ export function BreakdownChart({ data, title }: BreakdownChartProps) {
               borderRadius: '8px',
               fontSize: '12px',
             }}
-            formatter={(v: number, _: string, props: { payload?: BreakdownItem }) => {
+            formatter={(v: number | undefined, _: unknown, props: { payload?: BreakdownItem }) => {
               const d = props.payload;
-              return [`${v}% (${d?.wins}W ${d?.draws}D ${d?.losses}L)`, 'Win Rate'];
+              return [`${v ?? 0}% (${d?.wins ?? 0}W ${d?.draws ?? 0}D ${d?.losses ?? 0}L)`, 'Win Rate'];
             }}
             itemStyle={{ color: '#22c55e' }}
             labelStyle={{ color: '#a1a1aa' }}

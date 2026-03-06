@@ -66,10 +66,10 @@ export function WinRateChart({ data, granularity = 'weekly' }: WinRateChartProps
             borderRadius: '8px',
             fontSize: '12px',
           }}
-          labelFormatter={formatLabel}
+          labelFormatter={(label: unknown) => formatLabel(String(label))}
           labelStyle={{ color: '#a1a1aa' }}
-          formatter={(v: number, _: string, props: { payload?: { total?: number } }) => [
-            `${v}% (${props.payload?.total ?? 0} games)`,
+          formatter={(v: number | undefined, _: unknown, props: { payload?: { total?: number } }) => [
+            `${v ?? 0}% (${props.payload?.total ?? 0} games)`,
             'Win Rate',
           ]}
           itemStyle={{ color: '#22c55e' }}

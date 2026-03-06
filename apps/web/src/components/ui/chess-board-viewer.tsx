@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
-import type { Arrow } from 'react-chessboard/dist/types';
+type Arrow = { startSquare: string; endSquare: string; color: string };
 
 interface ChessBoardViewerProps {
   fen: string;
@@ -81,7 +81,7 @@ export function ChessBoardViewer({
   // Highlight squares for current PV step
   const squareStyles: Record<string, React.CSSProperties> = {};
   if (pvIndex >= 0 && pvIndex < pvMoves.length) {
-    const move = pvMoves[pvIndex];
+    const move = pvMoves[pvIndex] ?? '';
     const squares = uciToSquares(move);
     if (squares) {
       squareStyles[squares[0]] = { backgroundColor: 'rgba(99, 102, 241, 0.35)' };

@@ -54,8 +54,8 @@ function weekStats(games: RawGame[]) {
   const byClass: Record<string, { games: number; wins: number }> = {};
   for (const g of games) {
     if (!byClass[g.time_class]) byClass[g.time_class] = { games: 0, wins: 0 };
-    byClass[g.time_class].games++;
-    if (g.result === 'win') byClass[g.time_class].wins++;
+    byClass[g.time_class]!.games++;
+    if (g.result === 'win') byClass[g.time_class]!.wins++;
   }
 
   return { wins, losses, draws, winRate, ratingStart, ratingEnd, ratingDelta, topOpening, maxConsec, byClass };

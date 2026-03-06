@@ -58,10 +58,10 @@ export function RatingChart({ data }: RatingChartProps) {
             borderRadius: '8px',
             fontSize: '12px',
           }}
-          labelFormatter={formatWeek}
+          labelFormatter={(label: unknown) => formatWeek(String(label))}
           labelStyle={{ color: '#a1a1aa' }}
           itemStyle={{ color: '#22c55e' }}
-          formatter={(v: number) => [v, 'Avg Rating']}
+          formatter={(v: number | undefined) => [v ?? 0, 'Avg Rating']}
         />
         <Line
           type="monotone"
