@@ -6,7 +6,7 @@ import {
 } from '@chess/shared';
 
 const USER_AGENT =
-  process.env.CHESSCOM_USER_AGENT || 'ChessInsights/1.0 (chess-insights-webapp)';
+  process.env.CHESSCOM_USER_AGENT || 'BoardWise/1.0 (boardwise-webapp)';
 
 const etagCache = new Map<string, { etag: string; data: unknown }>();
 

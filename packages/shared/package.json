@@ -13,6 +13,6 @@
     "typescript": "latest"
   },
   "dependencies": {
-    "zod": "latest"
+    "zod": "^3.25.76"
   }
 }

@@ -1,4 +1,4 @@
-# Chess Insights — Build Tracker
+# BoardWise — Build Tracker
 
 > Personal chess analytics dashboard powered by Chess.com PubAPI + Stockfish 17
 > Monorepo: Next.js · BullMQ Worker · Python FastAPI · PostgreSQL · Redis

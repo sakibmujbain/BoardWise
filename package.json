@@ -1,5 +1,5 @@
 {
-  "name": "chess-webapp",
+  "name": "boardwise",
   "private": true,
   "scripts": {
     "dev": "turbo dev",

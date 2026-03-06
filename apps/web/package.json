@@ -17,15 +17,18 @@
     "bullmq": "^5.70.4",
     "class-variance-authority": "latest",
     "clsx": "latest",
+    "drizzle-orm": "^0.45.1",
     "ioredis": "5.9.3",
     "lucide-react": "latest",
     "next": "latest",
     "next-auth": "latest",
+    "postgres": "^3.4.8",
     "react": "latest",
     "react-dom": "latest",
     "recharts": "latest",
     "tailwind-merge": "latest",
-    "tailwindcss": "latest"
+    "tailwindcss": "latest",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/bcryptjs": "^3.0.0",

@@ -32,9 +32,9 @@ export function Sidebar() {
     <aside className="flex h-screen w-60 flex-col border-r border-border bg-card">
       <div className="flex h-14 items-center gap-2 border-b border-border px-4">
         <div className="h-7 w-7 rounded-md bg-primary flex items-center justify-center">
-          <span className="text-xs font-bold text-primary-foreground">CI</span>
+          <span className="text-xs font-bold text-primary-foreground">BW</span>
         </div>
-        <span className="text-base font-semibold tracking-tight">Chess Insights</span>
+        <span className="text-base font-semibold tracking-tight">BoardWise</span>
       </div>
 
       <nav className="flex-1 space-y-1 p-3">

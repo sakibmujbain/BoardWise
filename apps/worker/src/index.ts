@@ -4,7 +4,7 @@ import { QUEUE_NAMES, JOB_TYPES } from '@chess/shared';
 import { createRedisConnection } from './lib/redis';
 import { handleSyncUser } from './jobs/sync-user';
 
-console.log('[worker] Starting Chess Insights Worker...');
+console.log('[worker] Starting BoardWise Worker...');
 
 const syncWorker = new Worker(
   QUEUE_NAMES.SYNC,

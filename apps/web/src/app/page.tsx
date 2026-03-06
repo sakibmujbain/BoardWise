@@ -12,11 +12,11 @@ export default async function Home() {
     <main className="flex min-h-screen flex-col items-center justify-center p-8">
       <div className="text-center space-y-6">
         <h1 className="text-5xl font-bold tracking-tight">
-          <span className="text-primary">Chess</span> Insights
+          <span className="text-primary">Board</span>Wise
         </h1>
         <p className="text-muted-foreground text-lg max-w-lg mx-auto">
           Your personal chess analytics dashboard. Analyze your games, find opening leaks, track
-          tilt patterns, and compete with friends.
+          tilt patterns, and compete with friends — powered by Chess.com &amp; Stockfish.
         </p>
         <div className="flex gap-3 justify-center">
           <Link

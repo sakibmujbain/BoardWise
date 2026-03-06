@@ -88,7 +88,7 @@ export default function LoginPage() {
     <div className="space-y-6">
       <div className="text-center">
         <h1 className="text-2xl font-bold tracking-tight">
-          <span className="text-primary">Chess</span> Insights
+          <span className="text-primary">Board</span>Wise
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">Sign in to your account</p>
       </div>

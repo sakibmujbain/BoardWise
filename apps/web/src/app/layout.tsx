@@ -3,8 +3,8 @@ import { Providers } from '@/components/providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Chess Insights',
-  description: 'Personal chess analytics dashboard powered by Chess.com data and Stockfish analysis',
+  title: 'BoardWise',
+  description: 'BoardWise — personal chess analytics powered by Chess.com data and Stockfish analysis',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

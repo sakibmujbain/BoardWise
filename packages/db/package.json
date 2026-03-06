@@ -23,6 +23,7 @@
     "@chess/shared": "workspace:*",
     "dotenv": "latest",
     "drizzle-orm": "latest",
-    "postgres": "latest"
+    "postgres": "latest",
+    "zod": "^3.25.76"
   }
 }

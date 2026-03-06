@@ -8,7 +8,7 @@ async function main() {
   await db
     .insert(users)
     .values({
-      email: 'dev@chess-insights.local',
+      email: 'dev@boardwise.local',
       name: 'Dev User',
     })
     .onConflictDoNothing();
