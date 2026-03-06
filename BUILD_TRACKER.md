@@ -13,12 +13,12 @@
 | 1     | Auth + Account + Game Sync  | COMPLETED   | 6 / 6   | 100% |
 | 2     | Personal Dashboard          | COMPLETED   | 3 / 3   | 100% |
 | 3     | Stockfish Analysis + Recap  | COMPLETED   | 5 / 5   | 100% |
-| 4     | Opening Doctor              | NOT STARTED | 0 / 4   |   0% |
+| 4     | Opening Doctor              | COMPLETED   | 4 / 4   | 100% |
 | 5     | Tilt & Time Coach           | NOT STARTED | 0 / 4   |   0% |
 | 6     | Groups + Weekly Recap       | NOT STARTED | 0 / 4   |   0% |
 | 7     | Hardening & Production      | NOT STARTED | 0 / 4   |   0% |
 
-**Total: 18 / 34 modules complete**
+**Total: 22 / 34 modules complete**
 
 ---
 

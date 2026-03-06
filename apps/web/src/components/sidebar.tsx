@@ -22,7 +22,7 @@ const navItems = [
   { href: '/dashboard/games', label: 'Games', icon: Swords },
   { href: '/dashboard/trends', label: 'Trends', icon: TrendingUp },
   { href: '/dashboard/breakdowns', label: 'Breakdowns', icon: PieChart },
-  { href: '/dashboard/openings', label: 'Openings', icon: BookOpen, disabled: true },
+  { href: '/dashboard/openings', label: 'Openings', icon: BookOpen },
   { href: '/dashboard/tilt', label: 'Tilt Coach', icon: Brain, disabled: true },
   { href: '/dashboard/recaps', label: 'Recaps', icon: MessageSquare, disabled: true },
   { href: '/dashboard/groups', label: 'Groups', icon: Users, disabled: true },
