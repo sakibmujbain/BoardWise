@@ -60,7 +60,8 @@ export async function GET(
     opponent: game.opponent as string,
     playerRating: game.player_rating as number,
     opponentRating: game.opponent_rating as number,
-    openingName: (game.opening_name ?? game.eco) as string | null,
+    openingName: game.opening_name as string | null,
+    eco: game.eco as string | null,
     playedAt: String(game.end_time),
     summary: game.accuracy_like !== null
       ? {

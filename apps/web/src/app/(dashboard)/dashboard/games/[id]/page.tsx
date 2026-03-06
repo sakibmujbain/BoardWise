@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import type { ReviewPosition } from '@/components/ui/game-review-board';
+import { resolveOpeningName } from '@/lib/eco-names';
 
 const GameReviewBoard = dynamic(
   () => import('@/components/ui/game-review-board').then((m) => m.GameReviewBoard),
@@ -26,6 +27,7 @@ interface ReviewData {
   playerRating: number;
   opponentRating: number;
   openingName: string | null;
+  eco: string | null;
   playedAt: string;
   summary: {
     accuracyLike: number | null;
@@ -268,6 +270,8 @@ export default function GameReviewPage() {
     ? 'text-green-600' : data.result === 'loss'
     ? 'text-red-600' : 'text-yellow-600';
 
+  const displayOpeningName = resolveOpeningName(data.eco, data.openingName);
+
   const reviewSection = isAnalyzed && data.positions.length > 0 && (
     <div className={reviewExpanded ? '' : 'bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5'}>
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
@@ -296,20 +300,20 @@ export default function GameReviewPage() {
           />
         </div>
       </div>
-      <GameReviewBoard
-        positions={data.positions}
-        playerColor={data.playerColor}
-        openingName={data.openingName}
-      />
+          <GameReviewBoard
+            positions={data.positions}
+            playerColor={data.playerColor}
+            openingName={displayOpeningName}
+          />
     </div>
   );
 
   if (reviewExpanded && isAnalyzed && data.positions.length > 0) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col bg-background">
-        <div className="flex items-center justify-between shrink-0 px-4 py-3 border-b border-border bg-card">
-          <h2 className="text-lg font-semibold text-foreground">Move-by-Move Review</h2>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0 px-3 sm:px-4 py-3 border-b border-border bg-card">
+          <h2 className="text-base sm:text-lg font-semibold text-foreground truncate">Move-by-Move Review</h2>
+          <div className="flex items-center gap-2 flex-wrap">
             <DeepAnalysisButton
               gameId={gameId}
               onDone={async () => {
@@ -331,7 +335,7 @@ export default function GameReviewPage() {
             <GameReviewBoard
               positions={data.positions}
               playerColor={data.playerColor}
-              openingName={data.openingName}
+              openingName={displayOpeningName}
               size="large"
             />
           </div>
@@ -341,19 +345,19 @@ export default function GameReviewPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
       {/* Back link */}
       <Link href="/dashboard/games" className="text-sm text-indigo-600 hover:underline flex items-center gap-1">
         ← Back to games
       </Link>
 
       {/* Game header */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">Game Review</h1>
-            {data.openingName && (
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{data.openingName}</p>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-gray-100 truncate">Game Review</h1>
+            {displayOpeningName && (
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{displayOpeningName}</p>
             )}
           </div>
           <div className="flex items-center gap-3">

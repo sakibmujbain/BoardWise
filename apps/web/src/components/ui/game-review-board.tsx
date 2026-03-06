@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
+import { cn } from '@/lib/utils';
 type Arrow = { startSquare: string; endSquare: string; color: string };
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -282,18 +283,17 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
         <p className="text-sm text-gray-500 dark:text-gray-400 italic text-center">{openingName}</p>
       )}
 
-      {/* Main layout: eval bar + board | move list */}
-      <div className="flex gap-3 items-stretch" style={{ minHeight: blockHeight }}>
-
+      {/* Main layout: eval bar + board | move list (stack on small screens) */}
+      <div className={cn('flex flex-col lg:flex-row gap-3 items-stretch', size === 'large' ? 'lg:min-h-[560px]' : 'lg:min-h-[420px]')}>
         {/* Eval bar + Board column */}
-        <div className="flex gap-2 items-stretch flex-shrink-0">
+        <div className="flex gap-2 items-stretch flex-shrink-0 justify-center lg:justify-start">
           {/* Vertical eval bar */}
-          <div style={{ height: blockHeight }}>
+          <div style={{ height: blockHeight }} className="hidden sm:block">
             <EvalBar evalCp={pos.evalCp} isMate={pos.isMate} mateIn={pos.mateIn} />
           </div>
 
-          {/* Board */}
-          <div className="flex flex-col gap-2">
+          {/* Board — fluid width on small screens, fixed on larger */}
+          <div className="flex flex-col gap-2 w-full max-w-[min(100vw-2rem,380px)] lg:max-w-[380px] shrink-0 mx-auto lg:mx-0" style={size === 'large' ? { maxWidth: 'min(100vw - 2rem, 520px)' } : undefined}>
             {/* Classification badge above board */}
             <div className="h-6 flex items-center justify-center">
               {classConf ? (
@@ -321,7 +321,8 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
                   boardStyle: {
                     borderRadius: '8px',
                     boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
-                    width: `${boardWidth}px`,
+                    width: '100%',
+                    maxWidth: `${boardWidth}px`,
                   },
                   darkSquareStyle: { backgroundColor: '#4a7c59' },
                   lightSquareStyle: { backgroundColor: '#f0d9b5' },
@@ -400,10 +401,13 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
           </div>
         </div>
 
-        {/* Move list column */}
+        {/* Move list column — capped height on mobile so layout scrolls */}
         <div
-          className="flex flex-col flex-1 min-w-0 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden"
-          style={{ height: blockHeight }}
+          className={cn(
+            'flex flex-col flex-1 min-w-0 bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden',
+            'max-h-[50vh] min-h-[200px] lg:max-h-none lg:min-h-0',
+            size === 'large' ? 'lg:h-[560px]' : 'lg:h-[420px]',
+          )}
         >
           {/* Header */}
           <div className="px-3 py-2 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">

@@ -66,8 +66,53 @@ export function GamesTable({ games, total, page, totalPages }: GamesTableProps) 
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-xl border border-border">
-        <table className="w-full text-sm">
+      {/* Mobile: cards */}
+      <div className="md:hidden space-y-2">
+        {games.map((game) => (
+          <Link
+            key={game.id}
+            href={`/dashboard/games/${game.id}`}
+            className="block rounded-xl border border-border bg-card p-4 hover:bg-secondary/30 transition-colors"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-foreground truncate">{game.opponent}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {timeClassIcons[game.timeClass] || ''} {game.timeClass}
+                  {' · '}
+                  {game.playerRating} vs {game.opponentRating}
+                  {game.totalMoves != null && ` · ${game.totalMoves} moves`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span
+                  className={cn(
+                    'inline-block h-5 w-5 rounded-full border border-border',
+                    game.color === 'white' ? 'bg-white' : 'bg-zinc-800',
+                  )}
+                  title={game.color}
+                />
+                <span className={cn('font-semibold uppercase text-sm', resultColors[game.result])}>
+                  {game.result}
+                </span>
+                <BookOpen className="h-4 w-4 text-muted-foreground" />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2 truncate">
+              {new Date(game.endTime).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: '2-digit',
+              })}
+              {game.openingName || game.eco ? ` · ${game.openingName || game.eco || '—'}` : ''}
+            </p>
+          </Link>
+        ))}
+      </div>
+
+      {/* Desktop: table */}
+      <div className="hidden md:block overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-sm min-w-[640px]">
           <thead>
             <tr className="border-b border-border bg-card">
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Date</th>
