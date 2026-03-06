@@ -18,6 +18,6 @@ function getDb(): Database {
 // but defers the actual connection until first use (after dotenv loads).
 export const db: Database = new Proxy({} as Database, {
   get(_target, prop) {
-    return (getDb() as Record<string | symbol, unknown>)[prop];
+    return (getDb() as unknown as Record<string | symbol, unknown>)[prop];
   },
 });
