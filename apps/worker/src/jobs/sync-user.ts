@@ -68,7 +68,7 @@ function parseChesscomGame(
 
     // Fallback: derive name from ECOUrl slug (e.g. ".../Sicilian-Defense-2Nc3" → "Sicilian Defense")
     if (!openingName) {
-      const ecoUrlMatch = game.pgn.match(/\[ECOUrl\s+"[^"]*\/([^"\/]+)"\]/);
+      const ecoUrlMatch = game.pgn.match(/\[ECOUrl\s+"[^"]*\/([^"/]+)"\]/);
       if (ecoUrlMatch?.[1]) {
         openingName = ecoUrlMatch[1]
           .replace(/-\d.*$/, '')         // strip variation suffix like "-2Nc3"
