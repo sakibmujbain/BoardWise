@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     review_movetime_ms: int = 200
     review_depth: int = 16
 
+    # DEEP REVIEW: all positions at high depth (slow but thorough)
+    deep_review_movetime_ms: int = 500
+    deep_review_depth: int = 20
+
     position_timeout_sec: int = 8
     game_timeout_sec: int = 180
 

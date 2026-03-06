@@ -57,13 +57,15 @@ async def analyze_game_endpoint(
 @router.post("/review/{game_id}")
 async def review_game_endpoint(
     game_id: str,
+    deep: bool = False,
     db: AsyncSession = Depends(get_db),
 ):
     """
     Full game review: analyze every position, classify every move.
-    Returns positions_analyzed count. Full data is fetched from /api/games/{id}/review.
+    Pass ?deep=true for higher depth (slower, more accurate).
     """
     game = await _get_game(game_id, db)
+    engine_mode = "deep_review" if deep else "review"
 
     result = await review_game(
         game_id=game_id,
@@ -71,8 +73,16 @@ async def review_game_endpoint(
         opening_name=game.opening_name,
         player_color=game.color,
         db=db,
+        mode=engine_mode,
     )
-    return {"game_id": game_id, "positions_analyzed": result["positions_analyzed"], "status": "completed"}
+    depth = 20 if deep else 16
+    return {
+        "game_id": game_id,
+        "positions_analyzed": result["positions_analyzed"],
+        "mode": "deep" if deep else "standard",
+        "depth": depth,
+        "status": "completed",
+    }
 
 
 @router.post("/backfill/user/{username}")

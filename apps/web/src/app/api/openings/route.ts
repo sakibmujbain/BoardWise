@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
+import { getCached } from '@/lib/cache';
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -17,6 +18,8 @@ export async function GET(req: NextRequest) {
 
   const userId = session.user.id;
 
+  const cacheKey = `openings:${userId}:${color ?? 'all'}:${timeClass ?? 'all'}:${minGames}`;
+  const result = await getCached(cacheKey, 3600, async () => {
   // Opening stats aggregation
   const rows = await db.execute(sql`
     SELECT
@@ -68,8 +71,8 @@ export async function GET(req: NextRequest) {
     LIMIT 20
   `);
 
-  return NextResponse.json({
-    openings: rows as unknown[],
-    leaks: leakRows as unknown[],
+  return { openings: rows as unknown[], leaks: leakRows as unknown[] };
   });
+
+  return NextResponse.json(result);
 }

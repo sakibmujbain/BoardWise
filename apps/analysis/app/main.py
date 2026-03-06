@@ -1,9 +1,13 @@
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .routers.analysis import router as analysis_router
 from .services.engine import engine_manager
+from .config import settings
+
+_start_time = time.time()
 
 
 @asynccontextmanager
@@ -38,8 +42,14 @@ app.include_router(analysis_router)
 @app.get("/health")
 async def health():
     engine_ok = engine_manager._engine is not None
+    uptime_s = int(time.time() - _start_time)
     return {
         "status": "ok",
         "service": "boardwise-analysis",
-        "engine": "ready" if engine_ok else "not started",
+        "version": "0.1.0",
+        "uptime_seconds": uptime_s,
+        "stockfish": "ready" if engine_ok else "not_started",
+        "stockfish_path": settings.stockfish_path or "auto",
+        "review_depth": settings.review_depth,
+        "deep_review_depth": settings.deep_review_depth,
     }

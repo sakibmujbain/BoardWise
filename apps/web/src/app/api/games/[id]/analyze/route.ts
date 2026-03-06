@@ -1,14 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { db } from '@chess/db';
-import { games } from '@chess/db';
+import { db, games } from '@chess/db';
 import { eq, and } from 'drizzle-orm';
+import { getRedis } from '@/lib/redis';
 
 const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL ?? 'http://localhost:8000';
+const DEEP_DAILY_LIMIT = 10; // deep analyses per user per day
+
+async function checkDeepRateLimit(userId: string): Promise<{ allowed: boolean; remaining: number }> {
+  try {
+    const redis = getRedis();
+    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const key = `deep_analysis:${userId}:${today}`;
+    const count = await redis.incr(key);
+    if (count === 1) await redis.expire(key, 86400); // TTL = 24 hours
+    return { allowed: count <= DEEP_DAILY_LIMIT, remaining: Math.max(0, DEEP_DAILY_LIMIT - count) };
+  } catch {
+    return { allowed: true, remaining: DEEP_DAILY_LIMIT }; // fail open
+  }
+}
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
@@ -16,30 +30,46 @@ export async function POST(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const userId = session.user.id;
   const { id } = await params;
+  const { searchParams } = new URL(req.url);
+  const deep = searchParams.get('mode') === 'deep';
 
-  // Verify the game belongs to this user
+  // Verify ownership
   const [game] = await db
     .select({ id: games.id, pgn: games.pgn })
     .from(games)
-    .where(and(eq(games.id, id), eq(games.userId, session.user.id)))
+    .where(and(eq(games.id, id), eq(games.userId, userId)))
     .limit(1);
 
-  if (!game) {
-    return NextResponse.json({ error: 'Game not found' }, { status: 404 });
+  if (!game) return NextResponse.json({ error: 'Game not found' }, { status: 404 });
+  if (!game.pgn) return NextResponse.json({ error: 'Game has no PGN' }, { status: 422 });
+
+  // Rate-limit deep analyses
+  if (deep) {
+    const { allowed, remaining } = await checkDeepRateLimit(userId);
+    if (!allowed) {
+      return NextResponse.json(
+        { error: `Deep analysis limit reached (${DEEP_DAILY_LIMIT}/day). Try again tomorrow.` },
+        { status: 429 }
+      );
+    }
+    // Pass remaining in header for UI
+    const res = await callAnalysisService(id, true);
+    res.headers.set('X-Deep-Remaining', String(remaining));
+    return res;
   }
 
-  if (!game.pgn) {
-    return NextResponse.json({ error: 'Game has no PGN — cannot analyze' }, { status: 422 });
-  }
+  return callAnalysisService(id, false);
+}
 
+async function callAnalysisService(gameId: string, deep: boolean): Promise<NextResponse> {
   try {
-    // Use the full review endpoint — analyzes every position for the board viewer
-    const res = await fetch(`${ANALYSIS_SERVICE_URL}/analyze/review/${id}`, {
+    const url = `${ANALYSIS_SERVICE_URL}/analyze/review/${gameId}${deep ? '?deep=true' : ''}`;
+    const res = await fetch(url, {
       method: 'POST',
-      signal: AbortSignal.timeout(300_000),
+      signal: AbortSignal.timeout(deep ? 600_000 : 300_000),
     });
-
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       return NextResponse.json(
@@ -47,9 +77,8 @@ export async function POST(
         { status: 502 }
       );
     }
-
-    const result = await res.json();
-    return NextResponse.json(result);
+    const result = await res.json() as Record<string, unknown>;
+    return NextResponse.json({ ...result, deep });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: 'Analysis service unreachable', detail: message }, { status: 503 });

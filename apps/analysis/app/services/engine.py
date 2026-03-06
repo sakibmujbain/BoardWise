@@ -43,6 +43,11 @@ class EngineManager:
                 time=settings.review_movetime_ms / 1000,
                 depth=settings.review_depth,
             )
+        elif mode == "deep_review":
+            limit = chess.engine.Limit(
+                time=settings.deep_review_movetime_ms / 1000,
+                depth=settings.deep_review_depth,
+            )
         else:
             limit = chess.engine.Limit(
                 time=settings.deep_movetime_ms / 1000,

@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
+import { getCached } from '@/lib/cache';
 
 // ─── Raw game row from DB ─────────────────────────────────────────────────────
 
@@ -312,60 +313,63 @@ export async function GET(req: NextRequest) {
   const timeClass = searchParams.get('timeClass') ?? null;
   const userId = session.user.id;
 
-  // Fetch all games ordered by time (oldest first for sequential processing)
-  const rows = await db.execute(sql`
-    SELECT id, end_time, result, time_class, player_rating, color
-    FROM games
-    WHERE user_id = ${userId}
-      ${timeClass ? sql`AND time_class = ${timeClass}` : sql``}
-    ORDER BY end_time ASC
-  `);
+  const cacheKey = `tilt:${userId}:${timeClass ?? 'all'}`;
+  const result = await getCached(cacheKey, 3600, async () => {
+    const rows = await db.execute(sql`
+      SELECT id, end_time, result, time_class, player_rating, color
+      FROM games
+      WHERE user_id = ${userId}
+        ${timeClass ? sql`AND time_class = ${timeClass}` : sql``}
+      ORDER BY end_time ASC
+    `);
 
-  const games = rows as unknown as RawGame[];
+    const games = rows as unknown as RawGame[];
 
-  if (games.length === 0) {
-    return NextResponse.json({
-      totalGames: 0,
-      sessions: [],
-      consecutiveLossStats: [],
-      sessionPositionStats: [],
-      hourlyStats: [],
-      dayStats: [],
-      recommendations: [],
+    if (games.length === 0) {
+      return {
+        totalGames: 0,
+        sessions: [],
+        consecutiveLossStats: [],
+        sessionPositionStats: [],
+        hourlyStats: [],
+        dayStats: [],
+        recommendations: [],
+      };
+    }
+
+    const sessions = computeSessions(games);
+    const consecutiveLossStats = computeConsecutiveLossStats(games);
+    const sessionPositionStats = computeSessionPositionStats(sessions);
+    const hourlyStats = computeHourlyStats(games);
+    const dayStats = computeDayStats(games);
+
+    const recommendations = generateRecommendations({
+      consecutiveLossStats,
+      sessionPositionStats,
+      hourlyStats,
+      dayStats,
     });
-  }
 
-  const sessions = computeSessions(games);
-  const consecutiveLossStats = computeConsecutiveLossStats(games);
-  const sessionPositionStats = computeSessionPositionStats(sessions);
-  const hourlyStats = computeHourlyStats(games);
-  const dayStats = computeDayStats(games);
+    const recentSessions = sessions.slice(0, 30).map(({ games: _g, ...s }) => s);
+    const avgSessionLength =
+      sessions.length > 0
+        ? Math.round(sessions.reduce((a, s) => a + s.gamesCount, 0) / sessions.length)
+        : 0;
+    const longestSession = sessions.reduce((a, s) => (s.gamesCount > a ? s.gamesCount : a), 0);
 
-  const recommendations = generateRecommendations({
-    consecutiveLossStats,
-    sessionPositionStats,
-    hourlyStats,
-    dayStats,
+    return {
+      totalGames: games.length,
+      totalSessions: sessions.length,
+      avgSessionLength,
+      longestSession,
+      sessions: recentSessions,
+      consecutiveLossStats,
+      sessionPositionStats,
+      hourlyStats,
+      dayStats,
+      recommendations,
+    };
   });
 
-  // Session summary stats
-  const recentSessions = sessions.slice(0, 30).map(({ games: _g, ...s }) => s);
-  const avgSessionLength =
-    sessions.length > 0
-      ? Math.round(sessions.reduce((a, s) => a + s.gamesCount, 0) / sessions.length)
-      : 0;
-  const longestSession = sessions.reduce((a, s) => (s.gamesCount > a ? s.gamesCount : a), 0);
-
-  return NextResponse.json({
-    totalGames: games.length,
-    totalSessions: sessions.length,
-    avgSessionLength,
-    longestSession,
-    sessions: recentSessions,
-    consecutiveLossStats,
-    sessionPositionStats,
-    hourlyStats,
-    dayStats,
-    recommendations,
-  });
+  return NextResponse.json(result);
 }

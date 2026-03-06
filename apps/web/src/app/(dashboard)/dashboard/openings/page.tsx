@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { resolveOpeningName } from '@/lib/eco-names';
 
 interface OpeningStat {
   eco: string;
@@ -59,6 +60,7 @@ function WdlBar({ wins, draws, losses }: { wins: number; draws: number; losses: 
 function OpeningRow({ op, leak }: { op: OpeningStat; leak?: LeakStat }) {
   const [expanded, setExpanded] = useState(false);
   const family = ECO_FAMILY[op.eco?.[0] ?? ''] ?? 'Unknown';
+  const displayName = resolveOpeningName(op.eco, op.opening_name);
 
   const winRateColor =
     op.win_rate >= 55 ? 'text-green-600' :
@@ -76,10 +78,10 @@ function OpeningRow({ op, leak }: { op: OpeningStat; leak?: LeakStat }) {
             <span className="font-mono text-xs bg-secondary px-2 py-0.5 rounded text-muted-foreground shrink-0">
               {op.eco}
             </span>
-            <div className="min-w-0">
-              <p className="font-medium text-sm truncate text-foreground">{op.opening_name}</p>
-              <p className="text-xs text-muted-foreground capitalize">{op.color} · {family}</p>
-            </div>
+              <div className="min-w-0">
+                <p className="font-medium text-sm truncate text-foreground">{displayName}</p>
+                <p className="text-xs text-muted-foreground capitalize">{op.color} · {family}</p>
+              </div>
           </div>
           <div className="flex items-center gap-4 shrink-0">
             <div className="text-right hidden sm:block">
@@ -175,7 +177,7 @@ function OpeningRow({ op, leak }: { op: OpeningStat; leak?: LeakStat }) {
           )}
 
           {/* Fix pack */}
-          <FixPack eco={op.eco} openingName={op.opening_name} color={op.color} winRate={op.win_rate} />
+          <FixPack eco={op.eco} openingName={displayName} color={op.color} winRate={op.win_rate} />
         </div>
       )}
     </div>
@@ -276,12 +278,16 @@ export default function OpeningsPage() {
           </div>
           <div className="bg-card border border-border rounded-xl p-4">
             <p className="text-xs text-muted-foreground">Best opening</p>
-            <p className="text-sm font-bold text-green-600 truncate">{bestOpening?.eco ?? '—'}</p>
+            <p className="text-sm font-bold text-green-600 truncate">
+              {bestOpening ? resolveOpeningName(bestOpening.eco, bestOpening.opening_name) : '—'}
+            </p>
             <p className="text-xs text-muted-foreground">{bestOpening?.win_rate ?? 0}% win rate</p>
           </div>
           <div className="bg-card border border-border rounded-xl p-4">
             <p className="text-xs text-muted-foreground">Needs work</p>
-            <p className="text-sm font-bold text-red-500 truncate">{worstOpening?.eco ?? '—'}</p>
+            <p className="text-sm font-bold text-red-500 truncate">
+              {worstOpening ? resolveOpeningName(worstOpening.eco, worstOpening.opening_name) : '—'}
+            </p>
             <p className="text-xs text-muted-foreground">{worstOpening?.win_rate ?? 0}% win rate</p>
           </div>
         </div>

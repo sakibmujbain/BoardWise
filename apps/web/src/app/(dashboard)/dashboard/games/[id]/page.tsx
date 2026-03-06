@@ -37,6 +37,7 @@ interface ReviewData {
 }
 
 type AnalysisState = 'idle' | 'triggering' | 'analyzing' | 'done' | 'error';
+type DeepState = 'idle' | 'running' | 'done' | 'error';
 
 // ─── Analysis progress ────────────────────────────────────────────────────────
 
@@ -79,6 +80,59 @@ function AnalysisProgress({ state, error }: { state: AnalysisState; error: strin
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function DeepAnalysisButton({ gameId, onDone }: { gameId: string; onDone: () => void }) {
+  const [state, setState] = useState<DeepState>('idle');
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setState('running');
+    setError(null);
+    try {
+      const r = await fetch(`/api/games/${gameId}/analyze?mode=deep`, { method: 'POST' });
+      if (!r.ok) {
+        const b = await r.json().catch(() => ({})) as { error?: string };
+        throw new Error(b.error ?? `HTTP ${r.status}`);
+      }
+      setState('done');
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+      setState('error');
+    }
+  };
+
+  if (state === 'done') {
+    return (
+      <span className="text-xs text-green-600 dark:text-green-400 font-medium flex items-center gap-1">
+        ✓ Deep analysis applied (depth 20)
+      </span>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-3 flex-wrap">
+      <button
+        onClick={run}
+        disabled={state === 'running'}
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-medium hover:bg-violet-700 disabled:opacity-50 transition-colors"
+      >
+        {state === 'running' ? (
+          <>
+            <span className="animate-spin inline-block w-3 h-3 border border-white border-t-transparent rounded-full" />
+            Running deep analysis…
+          </>
+        ) : (
+          '🔬 Deep Analysis (depth 20)'
+        )}
+      </button>
+      {error && <span className="text-xs text-red-500">{error}</span>}
+      {state === 'idle' && (
+        <span className="text-xs text-gray-400">Up to 10/day · takes ~2 min</span>
+      )}
     </div>
   );
 }
@@ -254,9 +308,18 @@ export default function GameReviewPage() {
       {/* Review board */}
       {isAnalyzed && data.positions.length > 0 && (
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200 mb-4">
-            Move-by-Move Review
-          </h2>
+          <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
+            <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">
+              Move-by-Move Review
+            </h2>
+            <DeepAnalysisButton
+              gameId={gameId}
+              onDone={async () => {
+                const fresh = await fetchReview();
+                if (fresh) setData(fresh);
+              }}
+            />
+          </div>
           <GameReviewBoard
             positions={data.positions}
             playerColor={data.playerColor}

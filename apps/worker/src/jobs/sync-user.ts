@@ -8,6 +8,21 @@ import {
 } from '@chess/shared';
 import { chesscomClient } from '../lib/chesscom-client';
 import { analysisQueue, type SyncUserJobData } from '../lib/queues';
+import { createRedisConnection } from '../lib/redis';
+
+async function invalidateUserCache(userId: string) {
+  try {
+    const redis = createRedisConnection();
+    const prefixes = [`tilt:${userId}:`, `openings:${userId}:`];
+    for (const prefix of prefixes) {
+      const keys = await redis.keys(`${prefix}*`);
+      if (keys.length > 0) await redis.del(...keys);
+    }
+    await redis.quit();
+  } catch {
+    // non-critical
+  }
+}
 
 function parseChesscomGame(
   game: ChesscomGame,
@@ -47,8 +62,20 @@ function parseChesscomGame(
   if (game.pgn) {
     const ecoMatch = game.pgn.match(/\[ECO\s+"([^"]+)"\]/);
     if (ecoMatch) eco = ecoMatch[1] ?? null;
+
     const openingMatch = game.pgn.match(/\[Opening\s+"([^"]+)"\]/);
     if (openingMatch) openingName = openingMatch[1] ?? null;
+
+    // Fallback: derive name from ECOUrl slug (e.g. ".../Sicilian-Defense-2Nc3" → "Sicilian Defense")
+    if (!openingName) {
+      const ecoUrlMatch = game.pgn.match(/\[ECOUrl\s+"[^"]*\/([^"\/]+)"\]/);
+      if (ecoUrlMatch?.[1]) {
+        openingName = ecoUrlMatch[1]
+          .replace(/-\d.*$/, '')         // strip variation suffix like "-2Nc3"
+          .replace(/-/g, ' ')            // hyphens → spaces
+          .replace(/\b\w/g, (c) => c.toUpperCase()); // Title Case
+      }
+    }
   }
 
   let totalMoves: number | null = null;
@@ -151,6 +178,7 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
       .where(eq(syncRuns.id, syncRun.id));
 
     console.log(`[sync] Completed for ${username}: ${totalFetched} fetched, ${totalNew} new`);
+    if (totalNew > 0) await invalidateUserCache(userId);
     return { fetched: totalFetched, new: totalNew };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';

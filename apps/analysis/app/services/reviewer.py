@@ -79,6 +79,7 @@ async def review_game(
     opening_name: Optional[str],
     player_color: str,
     db: AsyncSession,
+    mode: str = "review",   # "review" or "deep_review"
 ) -> dict:
     """
     Analyze every position in the game. Returns summary dict compatible with
@@ -121,7 +122,7 @@ async def review_game(
         board_pos = chess.Board(rec["fen"])
         info = await engine_manager.analyze_position(
             board_pos,
-            mode="review",  # will be handled by custom limit below
+            mode=mode,
             timeout=settings.position_timeout_sec,
         )
 

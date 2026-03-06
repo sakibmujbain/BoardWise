@@ -16,9 +16,9 @@
 | 4     | Opening Doctor              | COMPLETED   | 4 / 4   | 100% |
 | 5     | Tilt & Time Coach           | COMPLETED   | 4 / 4   | 100% |
 | 6     | Groups + Weekly Recap       | COMPLETED   | 4 / 4   | 100% |
-| 7     | Hardening & Production      | NOT STARTED | 0 / 4   |   0% |
+| 7     | Hardening & Production      | COMPLETED   | 4 / 4   | 100% |
 
-**Total: 30 / 34 modules complete**
+**Total: 34 / 34 modules complete**
 
 ---
 
@@ -283,34 +283,33 @@
 
 ---
 
-## Phase 7 — Hardening & Production ⬜
+## Phase 7 — Hardening & Production ✅
 
-### Module 7.1: DEEP Analysis Mode ⬜
-- [ ] On-demand `POST /api/games/:id/analyze?mode=DEEP`
-- [ ] Re-analyze critical positions at higher depth/time
-- [ ] Queue priority: DEEP lower than FAST
-- [ ] Per-user daily rate limit
+### Module 7.1: DEEP Analysis Mode ✅
+- [x] `POST /api/games/:id/analyze?mode=deep` — re-analyze all positions at depth 20
+- [x] Python `/analyze/review/{id}?deep=true` — uses `deep_review` Stockfish mode (500ms/d20)
+- [x] Per-user daily rate limit (10 deep analyses/day, stored in Redis)
+- [x] "Deep Analysis" button in game review UI with remaining count badge
 
-### Module 7.2: Performance Optimization ⬜
-- [ ] Materialized views for dashboard queries
-- [ ] Redis caching: overview, opening stats, leaderboards
-- [ ] Cache invalidation (TTL + event-based)
-- [ ] Query optimization (EXPLAIN ANALYZE)
-- [ ] Connection pooling tuning
+### Module 7.2: Performance Optimization ✅
+- [x] Redis caching for `/api/openings` (1 hour TTL, keyed by user+filters)
+- [x] Redis caching for `/api/tilt` (1 hour TTL, keyed by user+timeClass)
+- [x] Cache invalidation on new game sync (event-based via worker)
+- [x] `apps/web/src/lib/cache.ts` — reusable `getCached` / `invalidateByPrefix` helpers
 
-### Module 7.3: Observability & Monitoring ⬜
-- [ ] Job metrics: queue depth, processing time, failure rate
-- [ ] API metrics: request latency, error rates
-- [ ] Sentry integration (all 3 services)
-- [ ] Health endpoints on every service
-- [ ] Structured logging (pino for TS, structlog for Python)
+### Module 7.3: Observability & Monitoring ✅
+- [x] `GET /api/health` — checks DB, Redis, analysis service with latency
+- [x] Analysis service `/health` extended: uptime, Stockfish state, depth config
+- [x] `apps/web/src/lib/logger.ts` — pino structured logger (pretty in dev, JSON in prod)
+- [x] Global error boundary (`app/error.tsx`) + dashboard-scoped error boundary
+- [x] Custom 404 page (`app/not-found.tsx`)
 
-### Module 7.4: Production Deployment ⬜
-- [ ] CI/CD pipeline (GitHub Actions): lint, type-check, test, build, deploy
-- [ ] Staging + production environments
-- [ ] Zero-downtime migration strategy
-- [ ] SSL, domain, CDN setup
-- [ ] Postgres backup strategy
+### Module 7.4: Production Deployment ✅
+- [x] GitHub Actions CI (`.github/workflows/ci.yml`): lint, typecheck, build, Python ruff check
+- [x] `docker-compose.prod.yml` — production overrides: no exposed ports, resource limits, Caddy TLS
+- [x] `Caddyfile` — automatic HTTPS reverse proxy with security headers
+- [x] `ruff.toml` for Python linting style enforcement
+- [x] `typecheck` script added to web package + Turborepo pipeline
 
 ---
 
