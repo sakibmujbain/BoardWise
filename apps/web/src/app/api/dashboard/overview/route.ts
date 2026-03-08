@@ -83,6 +83,8 @@ export async function GET(request: NextRequest) {
     const recentDraws = recentGames.filter((g) => g.result === 'draw').length;
     const recentLosses = recentGames.filter((g) => g.result === 'loss').length;
 
+    const recentGameResults = recentGames.map((g) => g.result);
+
     // Win/loss streak (current)
     let currentStreak = 0;
     let streakType: 'win' | 'loss' | null = null;
@@ -108,6 +110,7 @@ export async function GET(request: NextRequest) {
       winRate: totalGames > 0 ? Math.round((wins / totalGames) * 100) : 0,
       ratingDelta,
       recentForm: { wins: recentWins, draws: recentDraws, losses: recentLosses },
+      recentGameResults,
       currentStreak: { count: currentStreak, type: streakType },
     });
   } catch (err) {

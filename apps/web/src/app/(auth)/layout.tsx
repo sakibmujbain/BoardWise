@@ -1,6 +1,6 @@
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background text-foreground flex relative overflow-hidden">
+    <div className="min-h-screen bg-background text-foreground flex relative overflow-x-hidden overflow-y-auto md:overflow-hidden">
       {/* Chess board pattern */}
       <div
         className="absolute inset-0 pointer-events-none z-0"

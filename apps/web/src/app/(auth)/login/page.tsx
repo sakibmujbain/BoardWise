@@ -10,18 +10,12 @@ function AuthLeft() {
   const circ = 2 * Math.PI * r;
 
   return (
-    <div style={{
-      flex: '1 1 0',
-      minWidth: 0,
-      maxWidth: 520,
-      display: 'flex',
-      flexDirection: 'column',
-      justifyContent: 'center',
-      alignItems: 'flex-start',
-      padding: '80px 64px',
-      position: 'relative',
-      height: '100%',
-    }}>
+    <div
+      className="hidden md:flex flex-1 min-w-0 max-w-[520px] flex-col justify-center items-start relative h-full"
+      style={{
+        padding: '80px 64px',
+      }}
+    >
 
       {/* Back */}
       <Link href="/" style={{
@@ -86,8 +80,7 @@ function AuthLeft() {
         ))}
       </div>
 
-      {/* Win rate + openings — side by side */}
-      <div style={{ display: 'flex', gap: 14, width: '100%', maxWidth: 520 }}>
+      <div className="flex flex-col sm:flex-row gap-3.5 w-full max-w-[520px]">
 
         {/* Win rate donut */}
         <div style={{
@@ -167,6 +160,29 @@ function AuthLeft() {
   );
 }
 
+/** Mobile-only: compact header with logo + back */
+function AuthMobileHeader() {
+  return (
+    <div className="md:hidden flex items-center justify-between w-full px-4 pt-4 pb-2 shrink-0">
+      <Link href="/" className="flex items-center gap-1.5 text-xs text-[#86efac] no-underline opacity-80">
+        ← Back
+      </Link>
+      <div className="flex items-center gap-2">
+        <div
+          className="w-8 h-8 rounded-lg flex items-center justify-center text-lg font-black text-black"
+          style={{ background: 'linear-gradient(135deg,#22c55e,#16a34a)', boxShadow: '0 0 14px rgba(34,197,94,0.35)' }}
+        >
+          ♟
+        </div>
+        <span className="font-bold text-base text-[#f0fdf4]">
+          <span className="text-[#22c55e]">Board</span>Wise
+        </span>
+      </div>
+      <span className="w-12" aria-hidden />
+    </div>
+  );
+}
+
 function LoginForm() {
   const router      = useRouter();
   const searchParams = useSearchParams();
@@ -225,12 +241,10 @@ function LoginForm() {
           style={inp('password')} onFocus={() => setFocused('password')} onBlur={() => setFocused(null)} />
       </div>
 
-      <button type="submit" disabled={loading} style={{
-        width: '100%', background: 'linear-gradient(135deg,#22c55e,#16a34a)',
-        border: 'none', color: '#000', borderRadius: 12, padding: '14px',
-        fontSize: 15, cursor: 'pointer', fontWeight: 800, marginTop: 2,
+      <button type="submit" disabled={loading} className="w-full rounded-xl py-3.5 text-[15px] font-extrabold font-inherit min-h-[48px] disabled:opacity-60" style={{
+        background: 'linear-gradient(135deg,#22c55e,#16a34a)',
+        border: 'none', color: '#000',
         boxShadow: '0 0 28px rgba(34,197,94,0.35), 0 4px 14px rgba(0,0,0,0.4)',
-        opacity: loading ? 0.6 : 1, fontFamily: 'inherit',
       }}>
         {loading ? 'Signing in…' : 'Sign In →'}
       </button>
@@ -244,56 +258,39 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div style={{
-      display: 'flex',
-      width: '100%',
-      height: '100vh',
-      overflow: 'hidden',
-      justifyContent: 'center',
-    }}>
-      <div style={{
-        display: 'flex',
-        width: '100%',
-        maxWidth: 1100,
-        height: '100%',
-        flexShrink: 0,
-      }}>
-      {/* LEFT — capped width so no huge middle gap */}
-      <AuthLeft />
+    <div
+      className="flex flex-col md:flex-row w-full min-h-screen overflow-y-auto md:overflow-hidden justify-center"
+    >
+      <AuthMobileHeader />
+      <div className="flex flex-col md:flex-row w-full max-w-[1100px] md:h-full flex-1 md:flex-initial">
+        <AuthLeft />
 
-      {/* Divider */}
-      <div style={{
-        width: 1, height: '100vh', flexShrink: 0,
-        background: 'linear-gradient(180deg, transparent 0%, rgba(34,197,94,0.25) 25%, rgba(34,197,94,0.25) 75%, transparent 100%)',
-      }} />
+        <div className="hidden md:block w-px h-full shrink-0 bg-gradient-to-b from-transparent via-[rgba(34,197,94,0.25)] to-transparent" />
 
-      {/* RIGHT — fixed width */}
-      <div style={{
-        width: 440, flexShrink: 0,
-        display: 'flex', flexDirection: 'column', justifyContent: 'center',
-        padding: '48px 40px', height: '100vh', overflowY: 'auto',
-        boxSizing: 'border-box',
-      }}>
+        <div
+          className="w-full md:w-[440px] md:min-w-[440px] flex flex-col justify-center px-4 sm:px-6 py-6 sm:py-8 md:py-12 md:px-10 min-h-0 box-border md:overflow-y-auto"
+          style={{ paddingTop: 24, paddingBottom: 24 }}
+        >
         {/* Mode toggle */}
-        <div style={{
-          display: 'flex', borderRadius: 12, padding: 4, marginBottom: 36,
-          background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(34,197,94,0.18)',
-        }}>
-          <div style={{
-            flex: 1, padding: '10px', textAlign: 'center', fontSize: 13,
-            fontWeight: 700, color: '#22c55e', borderRadius: 9,
-            background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)',
-          }}>Sign In</div>
-          <Link href="/register" style={{
-            flex: 1, padding: '10px', textAlign: 'center', fontSize: 13,
-            color: 'rgba(134,239,172,0.4)', borderRadius: 9, textDecoration: 'none', display: 'block',
-          }}>Create Account</Link>
+        <div
+          className="flex rounded-xl p-1 mb-6 md:mb-9 border border-[rgba(34,197,94,0.18)]"
+          style={{ background: 'rgba(0,0,0,0.5)' }}
+        >
+          <div className="flex-1 py-2.5 text-center text-[13px] font-bold text-[#22c55e] rounded-lg border border-[rgba(34,197,94,0.3)]" style={{ background: 'rgba(34,197,94,0.12)' }}>
+            Sign In
+          </div>
+          <Link
+            href="/register"
+            className="flex-1 py-2.5 text-center text-[13px] text-[rgba(134,239,172,0.4)] rounded-lg no-underline block"
+          >
+            Create Account
+          </Link>
         </div>
 
-        <h2 style={{ fontSize: 30, fontWeight: 900, margin: '0 0 6px', fontFamily: 'Georgia, serif', letterSpacing: '-0.025em', color: '#f0fdf4' }}>
+        <h2 className="text-2xl sm:text-[30px] font-black mb-1.5 md:mb-1.5 font-[Georgia,serif] tracking-tight text-[#f0fdf4]">
           Welcome back
         </h2>
-        <p style={{ fontSize: 14, color: '#86efac', opacity: 0.8, margin: '0 0 30px' }}>
+        <p className="text-sm text-[#86efac] opacity-80 mb-6 md:mb-8">
           Sign in to your BoardWise account
         </p>
 

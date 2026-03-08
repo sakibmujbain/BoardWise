@@ -123,3 +123,27 @@ input:autofill {
   background: #0a0e0b !important;
   color: #f0fdf4 !important;
 }
+
+/* Dashboard live indicator pulse */
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 6px #22c55e; opacity: 1; }
+  50%       { box-shadow: 0 0 14px #22c55e; opacity: 0.6; }
+}
+.dashboard-live-dot {
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* Custom scrollbar for dashboard */
+.overflow-y-auto::-webkit-scrollbar,
+main::-webkit-scrollbar {
+  width: 6px;
+}
+.overflow-y-auto::-webkit-scrollbar-track,
+main::-webkit-scrollbar-track {
+  background: transparent;
+}
+.overflow-y-auto::-webkit-scrollbar-thumb,
+main::-webkit-scrollbar-thumb {
+  background: rgba(34, 197, 94, 0.2);
+  border-radius: 99px;
+}
