@@ -1,15 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  Cell, ReferenceLine,
-} from 'recharts';
-import { StatCard } from '@/components/ui/stat-card';
-import { SectionHeader } from '@/components/ui/section-header';
-import { cn } from '@/lib/utils';
+import { TiltDial } from '@/components/dashboard/tilt-dial';
+import { TiltCascade } from '@/components/dashboard/tilt-cascade';
+import { HourGrid } from '@/components/dashboard/hour-grid';
+import { DayRadial } from '@/components/dashboard/day-radial';
+import { SessionRow, type SessionRowData } from '@/components/dashboard/session-row';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── Types (match API) ───────────────────────────────────────────────────────
 
 interface ConsecLossStat {
   afterNLosses: number;
@@ -39,7 +37,7 @@ interface DayStat {
   wins: number;
   winRate: number;
 }
-interface SessionRow {
+interface SessionApi {
   startedAt: string;
   endedAt: string;
   gamesCount: number;
@@ -61,7 +59,7 @@ interface TiltData {
   totalSessions: number;
   avgSessionLength: number;
   longestSession: number;
-  sessions: SessionRow[];
+  sessions: SessionApi[];
   consecutiveLossStats: ConsecLossStat[];
   sessionPositionStats: SessionPositionStat[];
   hourlyStats: HourlyStat[];
@@ -69,176 +67,85 @@ interface TiltData {
   recommendations: Recommendation[];
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function winRateColor(rate: number): string {
-  if (rate >= 60) return '#22c55e';
-  if (rate >= 50) return '#6366f1';
-  if (rate >= 40) return '#f59e0b';
-  return '#ef4444';
-}
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const TIME_CLASSES = [
-  { value: '', label: 'All formats' },
-  { value: 'bullet', label: 'Bullet' },
-  { value: 'blitz', label: 'Blitz' },
-  { value: 'rapid', label: 'Rapid' },
+  { value: '', label: 'All' },
+  { value: 'bullet', label: '🔫 Bullet' },
+  { value: 'blitz', label: '⚡ Blitz' },
+  { value: 'rapid', label: '🕐 Rapid' },
 ];
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function WinRateBar({ data, dataKey = 'winRate', xKey = 'label' }: {
-  data: { label: string; winRate: number; games: number }[];
-  dataKey?: string;
-  xKey?: string;
-}) {
-  const avg = data.filter((d) => d.games > 0).reduce((a, b) => a + b.winRate, 0) /
-    (data.filter((d) => d.games > 0).length || 1);
-
-  return (
-    <ResponsiveContainer width="100%" height={200}>
-      <BarChart data={data} margin={{ top: 4, right: 8, bottom: 4, left: -20 }}>
-        <XAxis dataKey={xKey} tick={{ fontSize: 11 }} />
-        <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} tickFormatter={(v) => `${v}%`} />
-        <Tooltip
-          formatter={(v: number | undefined, _n: unknown, props: { payload?: { games?: number } }) => [`${v ?? 0}% (${props.payload?.games ?? 0} games)`, 'Win rate']}
-        />
-        <ReferenceLine y={avg} stroke="var(--color-primary)" strokeDasharray="4 2" strokeWidth={1.5} />
-        <Bar dataKey={dataKey} radius={[4, 4, 0, 0]}>
-          {data.map((entry, i) => (
-            <Cell key={i} fill={entry.games < 3 ? 'var(--color-muted)' : winRateColor(entry.winRate)} />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
-  );
+function glass(extra: React.CSSProperties = {}) {
+  return {
+    background: 'rgba(6,10,8,0.6)',
+    border: '1px solid rgba(34,197,94,0.14)',
+    borderRadius: 20,
+    backdropFilter: 'blur(24px)',
+    boxShadow:
+      'inset 0 1px 0 rgba(255,255,255,0.04), 0 4px 24px rgba(0,0,0,0.35)',
+    ...extra,
+  };
 }
 
-function HourHeatmap({ hourlyStats }: { hourlyStats: HourlyStat[] }) {
-  const max = Math.max(...hourlyStats.filter((h) => h.games > 0).map((h) => h.games), 1);
+const labelStyle: React.CSSProperties = {
+  fontSize: 9,
+  color: '#86efac',
+  letterSpacing: '0.16em',
+  textTransform: 'uppercase',
+  opacity: 0.5,
+  fontFamily: 'system-ui',
+  fontWeight: 700,
+  marginBottom: 4,
+  display: 'block',
+};
 
-  return (
-    <div className="space-y-2">
-      {/* 24-cell grid: 2 rows of 12 */}
-      {[0, 12].map((offset) => (
-        <div key={offset} className="flex gap-1">
-          {hourlyStats.slice(offset, offset + 12).map((h) => {
-            const hasData = h.games >= 3;
-            const bg = hasData ? winRateColor(h.winRate) : 'var(--color-muted)';
-            const opacity = hasData ? 0.3 + (h.games / max) * 0.7 : 0.5;
-            return (
-              <div
-                key={h.hour}
-                className="flex-1 rounded flex flex-col items-center justify-center py-2 cursor-default transition-transform hover:scale-105"
-                style={{ backgroundColor: bg, opacity, minWidth: 0 }}
-                title={`${h.label}: ${h.games} games, ${h.winRate}% win rate`}
-              >
-                <span className="text-[9px] font-bold text-white/90 drop-shadow">{h.label.slice(0, 2)}</span>
-                {h.games >= 3 && (
-                  <span className="text-[8px] text-white/80 drop-shadow">{h.winRate}%</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
-      {/* Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground pt-1">
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-3 rounded bg-loss opacity-80" />
-          Low win rate
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-3 rounded bg-win opacity-80" />
-          High win rate
-        </span>
-        <span>Faded = &lt;3 games</span>
-      </div>
-    </div>
+function computeTiltScore(consecutiveLossStats: ConsecLossStat[]): number {
+  const tilted = consecutiveLossStats.filter(
+    (s) => s.afterNLosses >= 1 && s.games >= 2,
   );
+  if (tilted.length === 0) return 50;
+  const avg =
+    tilted.reduce((a, s) => a + s.winRate, 0) / tilted.length;
+  return Math.round(Math.min(100, Math.max(0, 100 - avg)));
 }
 
-function RecommendationCard({ rec }: { rec: Recommendation }) {
-  const borderColor =
-    rec.severity === 'danger'
-      ? 'border-destructive/50 bg-destructive/10'
-      : rec.severity === 'warning'
-        ? 'border-draw/50 bg-draw/10'
-        : 'border-primary/50 bg-primary/10';
-  const titleColor =
-    rec.severity === 'danger'
-      ? 'text-destructive'
-      : rec.severity === 'warning'
-        ? 'text-draw'
-        : 'text-primary';
-
-  return (
-    <div className={cn('rounded-xl border p-4', borderColor)}>
-      <div className="flex gap-3 items-start">
-        <span className="text-xl shrink-0">{rec.icon}</span>
-        <div>
-          <p className={cn('font-semibold text-sm', titleColor)}>{rec.title}</p>
-          <p className="text-sm text-muted-foreground mt-1">{rec.body}</p>
-        </div>
-      </div>
-    </div>
-  );
+function mapConsecCascade(stats: ConsecLossStat[]): { label: string; games: number; winRate: number }[] {
+  const labels: Record<number, string> = {
+    0: 'No prior L',
+    1: 'After 1L',
+    2: 'After 2L',
+    3: 'After 3L',
+    4: 'After 4L+',
+  };
+  return stats.map((s) => ({
+    label: labels[s.afterNLosses] ?? s.label,
+    games: s.games,
+    winRate: s.winRate,
+  }));
 }
 
-function SessionsTable({ sessions }: { sessions: SessionRow[] }) {
-  if (!sessions.length) return <p className="text-sm text-muted-foreground">No sessions found.</p>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border text-xs text-muted-foreground uppercase">
-            <th className="pb-2 text-left font-medium">Date</th>
-            <th className="pb-2 text-center font-medium">Games</th>
-            <th className="pb-2 text-center font-medium">W/D/L</th>
-            <th className="pb-2 text-center font-medium">Win%</th>
-            <th className="pb-2 text-right font-medium">Rating Δ</th>
-            <th className="pb-2 text-right font-medium">Duration</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sessions.slice(0, 15).map((s, i) => (
-            <tr key={i} className="border-b border-border last:border-0 hover:bg-secondary/50 transition-colors">
-              <td className="py-2 text-muted-foreground">
-                {new Date(s.startedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </td>
-              <td className="py-2 text-center font-medium text-foreground">{s.gamesCount}</td>
-              <td className="py-2 text-center">
-                <span className="text-win">{s.wins}</span>
-                <span className="text-muted-foreground mx-0.5">/</span>
-                <span className="text-draw">{s.draws}</span>
-                <span className="text-muted-foreground mx-0.5">/</span>
-                <span className="text-loss">{s.losses}</span>
-              </td>
-              <td className="py-2 text-center">
-                <span
-                  className="font-bold text-sm"
-                  style={{ color: winRateColor(s.winRate) }}
-                >
-                  {s.winRate}%
-                </span>
-              </td>
-              <td className={cn('py-2 text-right font-mono text-sm', s.ratingChange >= 0 ? 'text-win' : 'text-loss')}>
-                {s.ratingChange >= 0 ? '+' : ''}{s.ratingChange}
-              </td>
-              <td className="py-2 text-right text-muted-foreground">
-                {s.durationMin >= 60
-                  ? `${Math.floor(s.durationMin / 60)}h ${s.durationMin % 60}m`
-                  : s.durationMin <= 1 ? '< 1 min' : `${s.durationMin}m`}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+function mapSessionsToRows(sessions: SessionApi[]): SessionRowData[] {
+  return sessions.map((s) => ({
+    date: new Date(s.startedAt).toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+    }),
+    games: s.gamesCount,
+    wins: s.wins,
+    draws: s.draws,
+    losses: s.losses,
+    winRate: s.winRate,
+    ratingChange: s.ratingChange,
+    duration: s.durationMin,
+  }));
 }
 
-// ─── Main page ─────────────────────────────────────────────────────────────────
+function recommendationAccent(severity: Recommendation['severity']): string {
+  return severity === 'danger' ? '#ef4444' : severity === 'warning' ? '#eab308' : '#22c55e';
+}
+
+// ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function TiltCoachPage() {
   const [data, setData] = useState<TiltData | null>(null);
@@ -251,8 +158,14 @@ export default function TiltCoachPage() {
     const url = timeClass ? `/api/tilt?timeClass=${timeClass}` : '/api/tilt';
     fetch(url)
       .then((r) => r.json())
-      .then((d) => { setData(d); setLoading(false); })
-      .catch(() => { setError('Failed to load tilt data.'); setLoading(false); });
+      .then((d) => {
+        setData(d);
+        setLoading(false);
+      })
+      .catch(() => {
+        setError('Failed to load tilt data.');
+        setLoading(false);
+      });
   }, [timeClass]);
 
   if (loading) {
@@ -264,7 +177,11 @@ export default function TiltCoachPage() {
   }
 
   if (error || !data) {
-    return <div className="p-8 text-center text-destructive">{error ?? 'No data'}</div>;
+    return (
+      <div className="p-8 text-center text-destructive">
+        {error ?? 'No data'}
+      </div>
+    );
   }
 
   if (data.totalGames === 0) {
@@ -272,144 +189,535 @@ export default function TiltCoachPage() {
       <div className="max-w-3xl mx-auto px-4 py-12 text-center">
         <p className="text-4xl mb-4">🎯</p>
         <h1 className="text-xl font-bold text-foreground">No games yet</h1>
-        <p className="text-muted-foreground mt-2">Sync your Chess.com games to get tilt analysis.</p>
+        <p className="text-muted-foreground mt-2">
+          Sync your Chess.com games to get tilt analysis.
+        </p>
       </div>
     );
   }
 
+  const tiltScore = computeTiltScore(data.consecutiveLossStats);
+  const consecCascade = mapConsecCascade(data.consecutiveLossStats);
+  const sessionPosCascade = data.sessionPositionStats.map((s) => ({
+    label: s.label.replace('Game ', 'G'),
+    games: s.games,
+    winRate: s.winRate,
+  }));
+  const sessionRows = mapSessionsToRows(data.sessions);
+
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Tilt & Time Coach</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Understand when you play your best chess
-          </p>
-        </div>
-        {/* Format filter */}
-        <div className="flex gap-1">
-          {TIME_CLASSES.map((tc) => (
-            <button
-              key={tc.value}
-              onClick={() => setTimeClass(tc.value)}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-sm font-medium transition-colors',
-                timeClass === tc.value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-card border border-border text-muted-foreground hover:bg-secondary hover:text-foreground',
-              )}
+    <div
+      style={{
+        minHeight: '100vh',
+        background: '#060a08',
+        color: '#f0fdf4',
+        backgroundImage: `linear-gradient(rgba(34,197,94,0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(34,197,94,0.025) 1px, transparent 1px)`,
+        backgroundSize: '48px 48px',
+        position: 'relative',
+      }}
+    >
+      <div
+        style={{
+          position: 'fixed',
+          top: '-5%',
+          left: '20%',
+          width: 500,
+          height: 500,
+          borderRadius: '50%',
+          pointerEvents: 'none',
+          background:
+            'radial-gradient(circle, rgba(34,197,94,0.055) 0%, transparent 65%)',
+          zIndex: 0,
+        }}
+      />
+      <div
+        style={{
+          position: 'fixed',
+          bottom: 0,
+          right: '10%',
+          width: 350,
+          height: 350,
+          borderRadius: '50%',
+          pointerEvents: 'none',
+          background:
+            'radial-gradient(circle, rgba(34,197,94,0.035) 0%, transparent 65%)',
+          zIndex: 0,
+        }}
+      />
+
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 20,
+          maxWidth: 1100,
+          margin: '0 auto',
+          padding: '32px 36px',
+        }}
+      >
+        {/* ── HEADER ── */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 16,
+          }}
+        >
+          <div>
+            <h1
+              style={{
+                margin: 0,
+                fontSize: 30,
+                fontWeight: 900,
+                letterSpacing: '-0.03em',
+                fontFamily: 'Georgia, serif',
+                background: 'linear-gradient(135deg, #f0fdf4 30%, #86efac)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+              }}
             >
-              {tc.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatCard label="Total Games" value={data.totalGames.toLocaleString()} />
-        <StatCard label="Sessions" value={data.totalSessions} sub="25-min gap" />
-        <StatCard label="Avg Session" value={`${data.avgSessionLength} games`} />
-        <StatCard label="Longest Session" value={`${data.longestSession} games`} />
-      </div>
-
-      {/* Smart recommendations */}
-      <div className="rounded-xl border border-border bg-card p-5">
-        <div className="mb-4">
-          <SectionHeader
-            title="Smart Stop Rules"
-            description="Personalised recommendations based on your patterns"
-          />
-        </div>
-        <div className="space-y-3">
-          {data.recommendations.map((rec, i) => (
-            <RecommendationCard key={i} rec={rec} />
-          ))}
-        </div>
-      </div>
-
-      {/* Tilt patterns grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* Consecutive loss performance */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="mb-4">
-            <SectionHeader
-              title="Tilt Patterns"
-              description="Win rate based on prior consecutive losses"
-            />
+              Tilt & Time Coach
+            </h1>
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontSize: 13,
+                color: '#86efac',
+                opacity: 0.5,
+                fontFamily: 'system-ui',
+              }}
+            >
+              Understand when you lose your mind — and your rating
+            </p>
           </div>
-          {data.consecutiveLossStats.every((s) => s.games < 3) ? (
-            <p className="text-sm text-muted-foreground">Not enough data yet.</p>
-          ) : (
-            <>
-              <WinRateBar data={data.consecutiveLossStats} />
-              <p className="text-xs text-muted-foreground mt-2 text-center">
-                Dashed line = your average. Faded bars = &lt;3 games.
+          <div style={{ display: 'flex', gap: 6 }}>
+            {TIME_CLASSES.map((t) => (
+              <button
+                key={t.value}
+                onClick={() => setTimeClass(t.value)}
+                style={{
+                  padding: '7px 16px',
+                  borderRadius: 99,
+                  fontSize: 12,
+                  fontWeight: timeClass === t.value ? 700 : 500,
+                  cursor: 'pointer',
+                  fontFamily: 'system-ui',
+                  border: `1px solid ${timeClass === t.value ? 'rgba(34,197,94,0.5)' : 'rgba(34,197,94,0.15)'}`,
+                  background:
+                    timeClass === t.value
+                      ? 'rgba(34,197,94,0.15)'
+                      : 'rgba(255,255,255,0.03)',
+                  color: timeClass === t.value ? '#22c55e' : '#86efac',
+                  boxShadow:
+                    timeClass === t.value
+                      ? '0 0 12px rgba(34,197,94,0.2)'
+                      : 'none',
+                  transition: 'all 0.15s',
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ── ROW 1: TILT DIAL + RECOMMENDATIONS ── */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '320px 1fr',
+            gap: 16,
+          }}
+        >
+          <div
+            style={{
+              ...glass({
+                background: 'rgba(10,4,4,0.75)',
+                border: '1px solid rgba(239,68,68,0.18)',
+              }),
+              padding: '24px 28px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              position: 'relative',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                top: -30,
+                right: -30,
+                width: 140,
+                height: 140,
+                borderRadius: '50%',
+                background:
+                  'radial-gradient(circle, rgba(239,68,68,0.12) 0%, transparent 70%)',
+              }}
+            />
+            <span
+              style={{
+                ...labelStyle,
+                color: '#ef4444',
+                opacity: 0.7,
+              }}
+            >
+              Overall Tilt Risk
+            </span>
+            <TiltDial score={tiltScore} />
+            <div style={{ display: 'flex', gap: 20, marginTop: 8 }}>
+              {[
+                [data.totalGames.toString(), 'Games'],
+                [data.totalSessions.toString(), 'Sessions'],
+                [data.avgSessionLength.toString(), 'Avg/Session'],
+              ].map(([v, l]) => (
+                <div key={String(l)} style={{ textAlign: 'center' }}>
+                  <div
+                    style={{
+                      fontSize: 18,
+                      fontWeight: 900,
+                      color: '#f0fdf4',
+                      fontFamily: 'Georgia, serif',
+                    }}
+                  >
+                    {v}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 9,
+                      color: '#86efac',
+                      opacity: 0.45,
+                      fontFamily: 'system-ui',
+                    }}
+                  >
+                    {l}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div
+            style={{
+              ...glass(),
+              padding: '20px 24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 0,
+            }}
+          >
+            <span style={labelStyle}>Smart Stop Rules</span>
+            <p
+              style={{
+                fontSize: 17,
+                fontWeight: 800,
+                margin: '0 0 16px',
+                fontFamily: 'Georgia, serif',
+                color: '#f0fdf4',
+              }}
+            >
+              Personalised for your patterns
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {data.recommendations.map((r, i) => {
+                const accent = recommendationAccent(r.severity);
+                return (
+                  <div
+                    key={i}
+                    style={{
+                      display: 'flex',
+                      gap: 12,
+                      alignItems: 'flex-start',
+                      padding: '12px 14px',
+                      borderRadius: 13,
+                      background: 'rgba(6,10,8,0.7)',
+                      border: `1px solid ${accent}22`,
+                    }}
+                  >
+                    <span style={{ fontSize: 18, flexShrink: 0 }}>{r.icon}</span>
+                    <div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: accent,
+                          marginBottom: 2,
+                          fontFamily: 'system-ui',
+                        }}
+                      >
+                        {r.title}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 11,
+                          color: '#86efac',
+                          opacity: 0.65,
+                          lineHeight: 1.5,
+                          fontFamily: 'system-ui',
+                        }}
+                      >
+                        {r.body}
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        marginLeft: 'auto',
+                        flexShrink: 0,
+                        fontSize: 9,
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: 99,
+                        color: accent,
+                        background: `${accent}18`,
+                        border: `1px solid ${accent}30`,
+                        fontFamily: 'system-ui',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.08em',
+                        alignSelf: 'flex-start',
+                      }}
+                    >
+                      {r.severity}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* ── ROW 2: TILT CASCADE + SESSION FATIGUE ── */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: 16,
+          }}
+        >
+          <div style={{ ...glass(), padding: '22px 24px' }}>
+            <span style={labelStyle}>Tilt Cascade</span>
+            <p
+              style={{
+                fontSize: 17,
+                fontWeight: 800,
+                margin: '0 0 6px',
+                fontFamily: 'Georgia, serif',
+                color: '#f0fdf4',
+              }}
+            >
+              After consecutive losses
+            </p>
+            <p
+              style={{
+                fontSize: 11,
+                color: '#86efac',
+                opacity: 0.45,
+                margin: '0 0 18px',
+                fontFamily: 'system-ui',
+              }}
+            >
+              How your win rate collapses as losses pile up
+            </p>
+            <TiltCascade data={consecCascade} />
+          </div>
+
+          <div style={{ ...glass(), padding: '22px 24px' }}>
+            <span style={labelStyle}>Session Fatigue</span>
+            <p
+              style={{
+                fontSize: 17,
+                fontWeight: 800,
+                margin: '0 0 6px',
+                fontFamily: 'Georgia, serif',
+                color: '#f0fdf4',
+              }}
+            >
+              Win rate by game number
+            </p>
+            <p
+              style={{
+                fontSize: 11,
+                color: '#86efac',
+                opacity: 0.45,
+                margin: '0 0 18px',
+                fontFamily: 'system-ui',
+              }}
+            >
+              Your sharpness drains as the session progresses
+            </p>
+            <TiltCascade data={sessionPosCascade} />
+          </div>
+        </div>
+
+        {/* ── ROW 3: HOUR GRID + DAY RADIAL ── */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1.3fr 1fr',
+            gap: 16,
+          }}
+        >
+          <div style={{ ...glass(), padding: '22px 24px' }}>
+            <span style={labelStyle}>Best Hours to Play</span>
+            <p
+              style={{
+                fontSize: 17,
+                fontWeight: 800,
+                margin: '0 0 6px',
+                fontFamily: 'Georgia, serif',
+                color: '#f0fdf4',
+              }}
+            >
+              24-hour performance heatmap
+            </p>
+            <p
+              style={{
+                fontSize: 11,
+                color: '#86efac',
+                opacity: 0.45,
+                margin: '0 0 16px',
+                fontFamily: 'system-ui',
+              }}
+            >
+              Color = win rate · Brightness = volume played
+            </p>
+            <HourGrid stats={data.hourlyStats} />
+          </div>
+
+          <div style={{ ...glass(), padding: '22px 24px' }}>
+            <span style={labelStyle}>Best Days to Play</span>
+            <p
+              style={{
+                fontSize: 17,
+                fontWeight: 800,
+                margin: '0 0 6px',
+                fontFamily: 'Georgia, serif',
+                color: '#f0fdf4',
+              }}
+            >
+              Win rate by day of week
+            </p>
+            <p
+              style={{
+                fontSize: 11,
+                color: '#86efac',
+                opacity: 0.45,
+                margin: '0 0 16px',
+                fontFamily: 'system-ui',
+              }}
+            >
+              Hover to inspect each day
+            </p>
+            <DayRadial stats={data.dayStats} />
+          </div>
+        </div>
+
+        {/* ── ROW 4: SESSION LOG ── */}
+        <div style={{ ...glass(), padding: '22px 24px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              marginBottom: 20,
+            }}
+          >
+            <div>
+              <span style={labelStyle}>Session Log</span>
+              <p
+                style={{
+                  fontSize: 17,
+                  fontWeight: 800,
+                  margin: 0,
+                  fontFamily: 'Georgia, serif',
+                  color: '#f0fdf4',
+                }}
+              >
+                Recent sessions
               </p>
-            </>
-          )}
-        </div>
-
-        {/* Session position fatigue */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="mb-4">
-            <SectionHeader
-              title="Session Fatigue"
-              description="Win rate by game number within a session"
-            />
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                gap: 14,
+                fontSize: 10,
+                color: '#86efac',
+                opacity: 0.5,
+                fontFamily: 'system-ui',
+                alignItems: 'center',
+              }}
+            >
+              {[
+                ['#22c55e', 'Good (55%+)'],
+                ['#eab308', 'Average'],
+                ['#ef4444', 'Bad (<40%)'],
+              ].map(([c, l]) => (
+                <div
+                  key={String(l)}
+                  style={{ display: 'flex', alignItems: 'center', gap: 5 }}
+                >
+                  <div
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 2,
+                      background: c as string,
+                    }}
+                  />
+                  {l}
+                </div>
+              ))}
+            </div>
           </div>
-          {data.sessionPositionStats.every((s) => s.games < 3) ? (
-            <p className="text-sm text-muted-foreground">Not enough data yet.</p>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '60px 1fr 90px 60px 70px 70px',
+              gap: 8,
+              padding: '0 16px 8px',
+              borderBottom: '1px solid rgba(34,197,94,0.1)',
+            }}
+          >
+            {['Date', 'Games', 'Win Rate', '%', 'Rating Δ', 'Duration'].map(
+              (h) => (
+                <span
+                  key={h}
+                  style={{
+                    fontSize: 9,
+                    color: '#86efac',
+                    opacity: 0.35,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.1em',
+                    fontFamily: 'system-ui',
+                    fontWeight: 700,
+                  }}
+                >
+                  {h}
+                </span>
+              ),
+            )}
+          </div>
+
+          {sessionRows.length === 0 ? (
+            <p
+              style={{
+                padding: '16px',
+                fontSize: 12,
+                color: '#86efac',
+                opacity: 0.5,
+                fontFamily: 'system-ui',
+              }}
+            >
+              No sessions found.
+            </p>
           ) : (
-            <>
-              <WinRateBar data={data.sessionPositionStats} />
-              <p className="text-xs text-muted-foreground mt-2 text-center">
-                Are you sharper at the start or end of a session?
-              </p>
-            </>
+            sessionRows.map((s, i) => <SessionRow key={i} s={s} />)
           )}
         </div>
-      </div>
-
-      {/* Time analysis */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* Hour heatmap */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="mb-4">
-            <SectionHeader
-              title="Best Hours to Play (UTC)"
-              description="Colour = win rate · Brightness = volume"
-            />
-          </div>
-          <HourHeatmap hourlyStats={data.hourlyStats} />
-        </div>
-
-        {/* Day of week */}
-        <div className="rounded-xl border border-border bg-card p-5">
-          <div className="mb-4">
-            <SectionHeader
-              title="Best Days to Play"
-              description="Win rate by day of the week"
-            />
-          </div>
-          {data.dayStats.every((d) => d.games < 3) ? (
-            <p className="text-sm text-muted-foreground">Not enough data yet.</p>
-          ) : (
-            <WinRateBar data={data.dayStats} />
-          )}
-        </div>
-      </div>
-
-      {/* Recent sessions */}
-      <div className="rounded-xl border border-border bg-card p-5">
-        <div className="mb-4">
-          <SectionHeader
-            title="Recent Sessions"
-            description="Your last 15 playing sessions"
-          />
-        </div>
-        <SessionsTable sessions={data.sessions} />
       </div>
     </div>
   );

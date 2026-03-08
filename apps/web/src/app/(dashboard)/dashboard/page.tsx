@@ -411,7 +411,7 @@ function DashboardContent() {
                   <p style={{ fontSize: 12, color: '#86efac', opacity: 0.5 }}>Sync games to see openings</p>
                 ) : (
                   openings.map((o, i) => (
-                    <div key={o.opening_name + o.color}>
+                    <div key={`${o.opening_name}-${o.color}-${i}`}>
                       <div
                         style={{
                           display: 'flex',

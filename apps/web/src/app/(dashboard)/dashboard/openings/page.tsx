@@ -343,7 +343,7 @@ export default function OpeningsPage() {
         <div className="space-y-2">
           {sorted.map((op) => (
             <OpeningRow
-              key={`${op.eco}-${op.color}`}
+              key={`${op.eco}-${op.color}-${op.opening_name}`}
               op={op}
               leak={leakMap.get(`${op.eco}-${op.color}`)}
             />
