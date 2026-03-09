@@ -142,11 +142,6 @@ function LeaderboardTable({ entries, highlights }: Pick<LeaderboardData, 'entrie
                 <td className="py-2.5">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-gray-900 dark:text-gray-100">{e.username}</span>
-                    {!e.isRegistered && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500">
-                        not linked
-                      </span>
-                    )}
                   </div>
                 </td>
                 <td className="py-2.5 text-center font-bold">{e.gamesPlayed || '—'}</td>
@@ -315,11 +310,6 @@ export default function GroupDetailPage() {
             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600" />
           </div>
         )}
-
-        <p className="text-xs text-gray-400 dark:text-gray-500 mt-4">
-          * Only members who have a BoardWise account linked to their Chess.com username appear in rankings.
-          Add them at <Link href="/settings" className="text-indigo-500 hover:underline">Settings</Link>.
-        </p>
       </div>
     </div>
   );

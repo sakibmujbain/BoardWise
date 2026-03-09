@@ -218,7 +218,7 @@ export function OpeningExplorer({ opening, practiceMode = false, variationName, 
             }}
           />
           {/* Move navigation — directly under board; hint inline when wrong move */}
-          <div className="flex items-center gap-2 mt-3 p-2 rounded-lg bg-muted/60 border border-border">
+          <div className="flex items-center gap-2 mt-3 p-2 rounded-lg bg-muted/60 border border-border flex-wrap">
             <button
               type="button"
               onClick={() => goToStep(0)}
@@ -237,44 +237,14 @@ export function OpeningExplorer({ opening, practiceMode = false, variationName, 
             >
               ← Back
             </button>
-            <span className="flex-1 text-center text-sm font-medium text-foreground min-w-[8rem]">
-              {step === 0 ? 'Start' : `Move ${step} / ${opening.moves.length}`}
-            </span>
-            {wrongMove && expectedMoveHint && (
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
-                <span className="text-muted-foreground font-normal">Main line:</span>
-                <span className="font-mono font-semibold">{expectedMoveHint}</span>
-                <button
-                  type="button"
-                  onClick={() => { setWrongMove(null); setExpectedMoveHint(null); }}
-                  className="ml-0.5 p-0.5 rounded hover:bg-primary/20 text-primary"
-                  aria-label="Dismiss hint"
-                >
-                  ×
-                </button>
-              </span>
-            )}
-            {wrongMove && !expectedMoveHint && (
-              <span className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-muted text-muted-foreground text-xs">
-                Invalid move
-                <button
-                  type="button"
-                  onClick={() => setWrongMove(null)}
-                  className="p-0.5 rounded hover:bg-muted-foreground/20"
-                  aria-label="Dismiss"
-                >
-                  ×
-                </button>
-              </span>
-            )}
             <button
               type="button"
               onClick={() => goToStep(step + 1)}
               disabled={isAtEnd}
               className="px-3 py-1.5 text-sm font-medium rounded-md border border-border bg-background text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              title="Next (→)"
+              title="Forward (→)"
             >
-              Next →
+              Forward →
             </button>
             <button
               type="button"
@@ -285,6 +255,39 @@ export function OpeningExplorer({ opening, practiceMode = false, variationName, 
             >
               End
             </button>
+            
+            <div className="ml-auto flex items-center gap-2">
+              {wrongMove && expectedMoveHint && (
+                <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/10 text-primary text-xs font-medium">
+                  <span className="text-muted-foreground font-normal">Main line:</span>
+                  <span className="font-mono font-semibold">{expectedMoveHint}</span>
+                  <button
+                    type="button"
+                    onClick={() => { setWrongMove(null); setExpectedMoveHint(null); }}
+                    className="ml-0.5 p-0.5 rounded hover:bg-primary/20 text-primary"
+                    aria-label="Dismiss hint"
+                  >
+                    ×
+                  </button>
+                </span>
+              )}
+              {wrongMove && !expectedMoveHint && (
+                <span className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-muted text-muted-foreground text-xs">
+                  Invalid move
+                  <button
+                    type="button"
+                    onClick={() => setWrongMove(null)}
+                    className="p-0.5 rounded hover:bg-muted-foreground/20"
+                    aria-label="Dismiss"
+                  >
+                    ×
+                  </button>
+                </span>
+              )}
+              <span className="text-sm font-medium text-foreground ml-2">
+                {step === 0 ? 'Start' : `Move ${step} / ${opening.moves.length}`}
+              </span>
+            </div>
           </div>
           <p className="text-xs text-muted-foreground mt-1.5 text-center">Keyboard: ← → to step</p>
           {/* Arrow legend */}

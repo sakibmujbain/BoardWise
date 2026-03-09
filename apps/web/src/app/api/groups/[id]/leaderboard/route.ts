@@ -3,6 +3,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
+import { chesscomClient } from '@/lib/chesscom-client';
+import { CHESSCOM_RESULT_MAP } from '@chess/shared';
 
 function getWeekBounds(weekParam: string | null): { weekStart: Date; weekEnd: Date } {
   let weekStart: Date;
@@ -88,6 +90,86 @@ export async function GET(
     winRate: r.games_played > 0 ? Math.round((r.wins / r.games_played) * 100) : null,
     isRegistered: r.is_registered,
   }));
+
+  // Live fetch for unregistered members
+  const unregistered = entries.filter((e) => !e.isRegistered && e.platform === 'chesscom');
+  if (unregistered.length > 0) {
+    const months = new Set<string>();
+    const start = new Date(weekStart);
+    months.add(`${start.getUTCFullYear()}/${String(start.getUTCMonth() + 1).padStart(2, '0')}`);
+    const end = new Date(weekEnd.getTime() - 1);
+    months.add(`${end.getUTCFullYear()}/${String(end.getUTCMonth() + 1).padStart(2, '0')}`);
+
+    const monthUrls = Array.from(months);
+    const startMs = weekStart.getTime();
+    const endMs = weekEnd.getTime();
+
+    await Promise.all(
+      unregistered.map(async (entry) => {
+        try {
+          let games: any[] = [];
+          for (const ym of monthUrls) {
+            const url = `https://api.chess.com/pub/player/${entry.username.toLowerCase()}/games/${ym}`;
+            try {
+              const monthData = await chesscomClient.getMonthlyGames(url);
+              if (monthData?.games) {
+                games = games.concat(monthData.games);
+              }
+            } catch (err) {
+              // Ignore errors (e.g. 404 if no games that month)
+            }
+          }
+
+          const weekGames = games.filter((g) => {
+            const t = g.end_time * 1000;
+            return t >= startMs && t < endMs;
+          });
+
+          if (weekGames.length > 0) {
+            entry.gamesPlayed = weekGames.length;
+            let wins = 0, losses = 0, draws = 0;
+
+            weekGames.sort((a, b) => a.end_time - b.end_time);
+            const firstGame = weekGames[0];
+            const lastGame = weekGames[weekGames.length - 1];
+
+            weekGames.forEach((g) => {
+              const isWhite = g.white.username.toLowerCase() === entry.username.toLowerCase();
+              const playerObj = isWhite ? g.white : g.black;
+              const res = CHESSCOM_RESULT_MAP[playerObj.result] || 'draw';
+              if (res === 'win') wins++;
+              else if (res === 'loss') losses++;
+              else draws++;
+            });
+
+            entry.wins = wins;
+            entry.losses = losses;
+            entry.draws = draws;
+            entry.winRate = Math.round((wins / weekGames.length) * 100);
+
+            const isFirstWhite = firstGame.white.username.toLowerCase() === entry.username.toLowerCase();
+            const firstRating = isFirstWhite ? firstGame.white.rating : firstGame.black.rating;
+
+            const isLastWhite = lastGame.white.username.toLowerCase() === entry.username.toLowerCase();
+            const lastRating = isLastWhite ? lastGame.white.rating : lastGame.black.rating;
+
+            entry.ratingDelta = lastRating - firstRating;
+          }
+        } catch (e) {
+          console.error('Error fetching live stats for', entry.username, e);
+        }
+      })
+    );
+
+    // Re-sort and re-rank entries
+    entries.sort((a, b) => {
+      if (b.gamesPlayed !== a.gamesPlayed) return b.gamesPlayed - a.gamesPlayed;
+      return b.ratingDelta - a.ratingDelta;
+    });
+    entries.forEach((e, i) => {
+      e.rank = i + 1;
+    });
+  }
 
   // Highlights
   const active = entries.filter((e) => e.gamesPlayed > 0);
