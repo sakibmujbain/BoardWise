@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { UserPlus, Trash2, ChevronLeft, ChevronRight, Trophy, Zap } from 'lucide-react';
+import { UserPlus, Trash2, ChevronLeft, ChevronRight, Trophy, Zap, Target, TrendingDown, Brain, RefreshCw } from 'lucide-react';
+import { ScoutingModal } from '@/components/groups/scouting-modal';
+import { AwardsGrid } from '@/components/groups/awards-grid';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,6 +23,19 @@ interface LeaderboardData {
     mostImproved: LeaderboardEntry | null;
     mostActive: LeaderboardEntry | null;
   };
+}
+interface TiltEntry {
+  memberId: string;
+  username: string;
+  gamesPlayed: number;
+  ironMindGames: number;
+  ironMindWins: number;
+  ironMindRating: number | null;
+  biggestTiltDrop: number;
+}
+interface TiltLeaderboardData {
+  ironMindLeaderboard: TiltEntry[];
+  tilterLeaderboard: TiltEntry[];
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -84,9 +99,9 @@ function AddMemberForm({ groupId, onAdded }: { groupId: string; onAdded: (m: Mem
   );
 }
 
-// ─── Leaderboard table ────────────────────────────────────────────────────────
+// ─── Tables ───────────────────────────────────────────────────────────────────
 
-function LeaderboardTable({ entries, highlights }: Pick<LeaderboardData, 'entries' | 'highlights'>) {
+function LeaderboardTable({ entries, highlights, onScout }: Pick<LeaderboardData, 'entries' | 'highlights'> & { onScout: (u: string) => void }) {
   const rankIcon = (rank: number) => {
     if (rank === 1) return '🥇';
     if (rank === 2) return '🥈';
@@ -97,7 +112,7 @@ function LeaderboardTable({ entries, highlights }: Pick<LeaderboardData, 'entrie
   return (
     <div className="space-y-4">
       {/* Highlights */}
-      {(highlights.mostImproved || highlights.mostActive) && (
+      {highlights?.mostImproved || highlights?.mostActive ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {highlights.mostImproved && (
             <div className="flex items-center gap-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl p-3">
@@ -120,7 +135,7 @@ function LeaderboardTable({ entries, highlights }: Pick<LeaderboardData, 'entrie
             </div>
           )}
         </div>
-      )}
+      ) : null}
 
       {/* Table */}
       <div className="overflow-x-auto">
@@ -133,10 +148,11 @@ function LeaderboardTable({ entries, highlights }: Pick<LeaderboardData, 'entrie
               <th className="pb-2 text-center font-medium">W/D/L</th>
               <th className="pb-2 text-center font-medium">Win%</th>
               <th className="pb-2 text-right font-medium">Rating Δ</th>
+              <th className="pb-2 text-right font-medium"></th>
             </tr>
           </thead>
           <tbody>
-            {entries.map((e) => (
+            {(entries || []).map((e) => (
               <tr key={e.memberId} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50">
                 <td className="py-2.5 text-gray-500 text-sm font-medium">{rankIcon(e.rank)}</td>
                 <td className="py-2.5">
@@ -164,13 +180,88 @@ function LeaderboardTable({ entries, highlights }: Pick<LeaderboardData, 'entrie
                   ) : <span className="text-gray-300">—</span>}
                 </td>
                 <td className="py-2.5 text-right">{ratingBadge(e.ratingDelta)}</td>
+                <td className="py-2.5 text-right">
+                  <button
+                    onClick={() => onScout(e.username)}
+                    className="inline-flex items-center justify-center p-1.5 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/30 rounded-md transition-colors"
+                    title="Scouting Report"
+                  >
+                    <Target size={16} />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {entries.length === 0 && (
+        {(!entries || entries.length === 0) && (
           <p className="text-center text-gray-400 py-8 text-sm">No members yet.</p>
         )}
+      </div>
+    </div>
+  );
+}
+
+function TiltLeaderboardTable({ data }: { data: TiltLeaderboardData }) {
+  return (
+    <div className="space-y-8">
+      {/* Iron Mind */}
+      <div>
+        <h3 className="text-sm font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-2 mb-3">
+          <Brain size={18} /> The Iron Mind (Win rate after a loss)
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase">
+                <th className="pb-2 text-left font-medium w-8">#</th>
+                <th className="pb-2 text-left font-medium">Player</th>
+                <th className="pb-2 text-center font-medium">Games After Loss</th>
+                <th className="pb-2 text-right font-medium">Resilience (Win %)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!data || !data.ironMindLeaderboard || data.ironMindLeaderboard.length === 0 ? (
+                <tr><td colSpan={4} className="py-4 text-center text-gray-400">Not enough data.</td></tr>
+              ) : data.ironMindLeaderboard.map((e, i) => (
+                <tr key={e.username} className="border-b border-gray-100 dark:border-gray-800">
+                  <td className="py-2.5 text-gray-500 text-sm font-medium">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}</td>
+                  <td className="py-2.5 font-semibold text-gray-900 dark:text-gray-100">{e.username}</td>
+                  <td className="py-2.5 text-center">{e.ironMindGames}</td>
+                  <td className="py-2.5 text-right font-bold text-indigo-600 dark:text-indigo-400">{e.ironMindRating}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Biggest Tilter */}
+      <div>
+        <h3 className="text-sm font-bold text-red-600 dark:text-red-400 flex items-center gap-2 mb-3">
+          <TrendingDown size={18} /> Biggest Tilter (Largest session rating drop)
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase">
+                <th className="pb-2 text-left font-medium w-8">#</th>
+                <th className="pb-2 text-left font-medium">Player</th>
+                <th className="pb-2 text-right font-medium">Session Rating Drop</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!data || !data.tilterLeaderboard || data.tilterLeaderboard.length === 0 ? (
+                <tr><td colSpan={3} className="py-4 text-center text-gray-400">No significant tilt sessions.</td></tr>
+              ) : data.tilterLeaderboard.map((e, i) => (
+                <tr key={e.username} className="border-b border-gray-100 dark:border-gray-800">
+                  <td className="py-2.5 text-gray-500 text-sm font-medium">{i === 0 ? '📉' : `#${i + 1}`}</td>
+                  <td className="py-2.5 font-semibold text-gray-900 dark:text-gray-100">{e.username}</td>
+                  <td className="py-2.5 text-right font-bold text-red-500">-{e.biggestTiltDrop} pts</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -184,17 +275,47 @@ export default function GroupDetailPage() {
 
   const [group, setGroup] = useState<Group | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
+  
   const [leaderboard, setLeaderboard] = useState<LeaderboardData | null>(null);
+  const [tiltLeaderboard, setTiltLeaderboard] = useState<TiltLeaderboardData | null>(null);
+  
   const [loading, setLoading] = useState(true);
   const [weekOffset, setWeekOffset] = useState(0);
   const [removingId, setRemovingId] = useState<string | null>(null);
 
+  const [tab, setTab] = useState<'rating' | 'tilt'>('rating');
+  const [scoutUser, setScoutUser] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncTrigger, setSyncTrigger] = useState(0);
+
   const weekParam = getWeekStart(weekOffset);
 
-  const loadLeaderboard = useCallback(async (wParam: string) => {
-    const r = await fetch(`/api/groups/${groupId}/leaderboard?week=${wParam}`);
-    if (r.ok) setLeaderboard(await r.json() as LeaderboardData);
+  const loadLeaderboards = useCallback(async (wParam: string, forceSync = false) => {
+    try {
+      const qs = forceSync ? '&sync=true' : '';
+      const [lbRes, tiltRes] = await Promise.all([
+        fetch(`/api/groups/${groupId}/leaderboard?week=${wParam}${qs}`),
+        fetch(`/api/groups/${groupId}/tilt-leaderboard?week=${wParam}${qs}`)
+      ]);
+      
+      if (lbRes.ok) setLeaderboard(await lbRes.json());
+      if (tiltRes.ok) setTiltLeaderboard(await tiltRes.json());
+    } catch (err) {
+      console.error(err);
+    }
   }, [groupId]);
+
+  const handleSync = async () => {
+    setIsSyncing(true);
+    try {
+      setSyncTrigger(Date.now());
+      await loadLeaderboards(weekParam, true);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   useEffect(() => {
     fetch(`/api/groups/${groupId}`)
@@ -205,8 +326,8 @@ export default function GroupDetailPage() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
-    loadLeaderboard(weekParam);
-  }, [groupId, weekParam, loadLeaderboard]);
+    loadLeaderboards(weekParam);
+  }, [groupId, weekParam, loadLeaderboards]);
 
   const removeMember = async (memberId: string) => {
     if (!confirm('Remove this member?')) return;
@@ -214,7 +335,7 @@ export default function GroupDetailPage() {
     await fetch(`/api/groups/${groupId}/members/${memberId}`, { method: 'DELETE' });
     setMembers((prev) => prev.filter((m) => m.id !== memberId));
     setRemovingId(null);
-    loadLeaderboard(weekParam);
+    loadLeaderboards(weekParam);
   };
 
   if (loading) {
@@ -242,10 +363,22 @@ export default function GroupDetailPage() {
 
       {/* Group header */}
       <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{group.name}</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          {members.length} member{members.length !== 1 ? 's' : ''}
-        </p>
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{group.name}</h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              {members.length} member{members.length !== 1 ? 's' : ''}
+            </p>
+          </div>
+          <button
+            onClick={handleSync}
+            disabled={isSyncing}
+            className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-sm font-medium text-gray-700 dark:text-gray-300 rounded-lg transition-colors disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={isSyncing ? "animate-spin" : ""} />
+            {isSyncing ? 'Syncing...' : 'Sync Data'}
+          </button>
+        </div>
 
         {/* Add member */}
         <div className="mt-4">
@@ -256,7 +389,7 @@ export default function GroupDetailPage() {
             groupId={groupId}
             onAdded={(m) => {
               setMembers((prev) => [...prev, m]);
-              loadLeaderboard(weekParam);
+              loadLeaderboards(weekParam);
             }}
           />
         </div>
@@ -282,11 +415,34 @@ export default function GroupDetailPage() {
         )}
       </div>
 
-      {/* Leaderboard */}
+      <AwardsGrid groupId={groupId} weekParam={weekParam} syncTrigger={syncTrigger} />
+
+      {/* Leaderboards */}
       <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
         {/* Week selector */}
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">Weekly Leaderboard</h2>
+        <div className="flex items-center justify-between mb-5 flex-wrap gap-4">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setTab('rating')}
+              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+                tab === 'rating' 
+                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' 
+                  : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
+              }`}
+            >
+              Standard Rating
+            </button>
+            <button
+              onClick={() => setTab('tilt')}
+              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+                tab === 'tilt' 
+                  ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' 
+                  : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
+              }`}
+            >
+              <Brain size={14} /> Psychology
+            </button>
+          </div>
           <div className="flex items-center gap-2">
             <button onClick={() => setWeekOffset((o) => o - 1)}
               className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
@@ -303,14 +459,32 @@ export default function GroupDetailPage() {
           </div>
         </div>
 
-        {leaderboard ? (
-          <LeaderboardTable entries={leaderboard.entries} highlights={leaderboard.highlights} />
+        {tab === 'rating' ? (
+          leaderboard && leaderboard.entries ? (
+            <LeaderboardTable entries={leaderboard.entries} highlights={leaderboard.highlights} onScout={setScoutUser} />
+          ) : (
+            <div className="flex items-center justify-center h-32">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600" />
+            </div>
+          )
         ) : (
-          <div className="flex items-center justify-center h-32">
-            <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600" />
-          </div>
+          tiltLeaderboard && tiltLeaderboard.ironMindLeaderboard ? (
+            <TiltLeaderboardTable data={tiltLeaderboard} />
+          ) : (
+            <div className="flex items-center justify-center h-32">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600" />
+            </div>
+          )
         )}
       </div>
+
+      {scoutUser && (
+        <ScoutingModal 
+          groupId={groupId} 
+          username={scoutUser} 
+          onClose={() => setScoutUser(null)} 
+        />
+      )}
     </div>
   );
 }
