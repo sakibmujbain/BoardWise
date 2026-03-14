@@ -3,6 +3,7 @@
 import { useSession } from 'next-auth/react';
 import { useState, useEffect, useCallback } from 'react';
 import { LinkIcon, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
+import { SyncButton } from '@/components/dashboard/sync-button';
 
 interface ChessAccount {
   id: string;
@@ -89,7 +90,10 @@ export default function SettingsPage() {
 
       {/* Linked Accounts */}
       <section className="rounded-xl border border-border bg-card p-6 space-y-4">
-        <h2 className="text-lg font-semibold">Linked Chess Accounts</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold">Linked Chess Accounts</h2>
+          <SyncButton />
+        </div>
 
         {fetchingAccounts ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">

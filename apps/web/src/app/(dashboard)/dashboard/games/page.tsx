@@ -4,7 +4,6 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useState, useCallback, Suspense } from 'react';
 import { FilterBar } from '@/components/dashboard/filter-bar';
 import { GamesTable } from '@/components/dashboard/games-table';
-import { SyncButton } from '@/components/dashboard/sync-button';
 import { Loader2 } from 'lucide-react';
 
 interface GamesResponse {
@@ -54,18 +53,11 @@ function GamesContent() {
     fetchGames();
   }, [fetchGames]);
 
-  function handleSyncComplete() {
-    setTimeout(fetchGames, 2000);
-  }
-
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Games</h1>
-          <p className="text-muted-foreground">Browse and filter your Chess.com games.</p>
-        </div>
-        <SyncButton onSyncComplete={handleSyncComplete} />
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Games</h1>
+        <p className="text-muted-foreground text-sm mt-1">Browse and filter your Chess.com games.</p>
       </div>
 
       <FilterBar />

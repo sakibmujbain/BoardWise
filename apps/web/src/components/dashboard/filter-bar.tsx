@@ -26,9 +26,9 @@ function Pill({ label, active, onClick, activeColor = '#22c55e', activeGlow = 'r
     <button
       onClick={onClick}
       style={{
-        padding: '6px 14px',
+        padding: '4px 10px',
         borderRadius: 99,
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: active ? 700 : 500,
         cursor: 'pointer',
         border: `1px solid ${active ? activeColor + '60' : 'rgba(34,197,94,0.15)'}`,
@@ -84,15 +84,15 @@ export function FilterBar() {
   const hasFilters = activeTimeClass || activeResult || activeColor;
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginBottom: 8 }}>
 
-      {/* Group label */}
-      <span style={{ fontSize: 10, color: '#86efac', opacity: 0.4, letterSpacing: '0.1em', textTransform: 'uppercase', marginRight: 4 }}>
+      {/* Compact label */}
+      <span style={{ fontSize: 10, color: '#86efac', opacity: 0.4, letterSpacing: '0.08em', textTransform: 'uppercase', marginRight: 2 }}>
         Filter
       </span>
 
       {/* Separator */}
-      <div style={{ width: 1, height: 20, background: 'rgba(34,197,94,0.15)' }} />
+      <div style={{ width: 1, height: 16, background: 'rgba(34,197,94,0.15)' }} />
 
       {/* All */}
       <Pill
@@ -111,7 +111,7 @@ export function FilterBar() {
         />
       ))}
 
-      <div style={{ width: 1, height: 20, background: 'rgba(34,197,94,0.15)' }} />
+      <div style={{ width: 1, height: 16, background: 'rgba(34,197,94,0.15)' }} />
 
       {/* Results */}
       {RESULTS.map(r => (
@@ -125,7 +125,7 @@ export function FilterBar() {
         />
       ))}
 
-      <div style={{ width: 1, height: 20, background: 'rgba(34,197,94,0.15)' }} />
+      <div style={{ width: 1, height: 16, background: 'rgba(34,197,94,0.15)' }} />
 
       {/* Colors */}
       {COLORS.map(c => (
@@ -140,11 +140,11 @@ export function FilterBar() {
       {/* Clear */}
       {hasFilters && (
         <>
-          <div style={{ width: 1, height: 20, background: 'rgba(34,197,94,0.15)' }} />
+          <div style={{ width: 1, height: 16, background: 'rgba(34,197,94,0.15)' }} />
           <button
             onClick={() => router.push(pathname)}
             style={{
-              padding: '6px 12px', borderRadius: 99, fontSize: 11,
+              padding: '4px 10px', borderRadius: 99, fontSize: 11,
               background: 'transparent', border: '1px solid rgba(239,68,68,0.25)',
               color: '#ef4444', cursor: 'pointer', opacity: 0.7,
               transition: 'opacity 0.15s', fontFamily: 'inherit',

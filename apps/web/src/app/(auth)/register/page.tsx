@@ -9,7 +9,6 @@ const benefits = [
   { icon: '⚔️', title: 'Opening Leaks',     desc: 'Find exactly where your openings cost you ELO' },
   { icon: '🧠', title: 'Tilt Detection',    desc: 'Spot emotional patterns behind losing streaks' },
   { icon: '📈', title: 'Trend Tracking',    desc: 'Weekly rating deltas, accuracy, time-class splits' },
-  { icon: '🤖', title: 'AI Recaps',         desc: 'Personalized weekly summaries of your play' },
   { icon: '🏆', title: 'Group Leaderboards', desc: 'Compete with friends, track head-to-head stats' },
 ];
 

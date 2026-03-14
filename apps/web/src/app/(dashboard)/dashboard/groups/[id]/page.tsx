@@ -83,18 +83,18 @@ function AddMemberForm({ groupId, onAdded }: { groupId: string; onAdded: (m: Mem
   };
 
   return (
-    <form onSubmit={submit} className="flex gap-2">
+    <form onSubmit={submit} className="flex gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap">
       <input
         value={username}
         onChange={(e) => setUsername(e.target.value)}
         placeholder="Chess.com username"
-        className="flex-1 px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        className="flex-1 min-w-0 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs sm:text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
       />
       <button type="submit" disabled={loading || !username.trim()}
-        className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
-        <UserPlus size={14} /> {loading ? '…' : 'Add'}
+        className="flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 bg-indigo-600 text-white rounded-lg text-xs sm:text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 shrink-0">
+        <UserPlus size={12} className="sm:w-3.5 sm:h-3.5" /> {loading ? '…' : 'Add'}
       </button>
-      {error && <p className="text-red-500 text-xs self-center">{error}</p>}
+      {error && <p className="text-red-500 text-xs self-center w-full sm:w-auto">{error}</p>}
     </form>
   );
 }
@@ -110,58 +110,56 @@ function LeaderboardTable({ entries, highlights, onScout }: Pick<LeaderboardData
   };
 
   return (
-    <div className="space-y-4">
-      {/* Highlights */}
+    <div className="space-y-3 sm:space-y-4">
+      {/* Highlights — compact on mobile */}
       {highlights?.mostImproved || highlights?.mostActive ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
           {highlights.mostImproved && (
-            <div className="flex items-center gap-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-xl p-3">
-              <Trophy size={20} className="text-green-600 shrink-0" />
-              <div>
-                <p className="text-xs text-green-600 dark:text-green-400 font-semibold uppercase tracking-wide">Most Improved</p>
-                <p className="font-bold text-green-800 dark:text-green-300">{highlights.mostImproved.username}</p>
-                <p className="text-xs text-green-700 dark:text-green-400">+{highlights.mostImproved.ratingDelta} rating this week</p>
+            <div className="flex items-center gap-2 sm:gap-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg sm:rounded-xl p-2 sm:p-3">
+              <Trophy size={16} className="text-green-600 shrink-0 sm:w-5 sm:h-5" />
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-xs text-green-600 dark:text-green-400 font-semibold uppercase tracking-wide">Most Improved</p>
+                <p className="font-bold text-sm sm:text-base text-green-800 dark:text-green-300 truncate">{highlights.mostImproved.username}</p>
+                <p className="text-[10px] sm:text-xs text-green-700 dark:text-green-400">+{highlights.mostImproved.ratingDelta} this week</p>
               </div>
             </div>
           )}
           {highlights.mostActive && (
-            <div className="flex items-center gap-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-xl p-3">
-              <Zap size={20} className="text-indigo-600 shrink-0" />
-              <div>
-                <p className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold uppercase tracking-wide">Most Active</p>
-                <p className="font-bold text-indigo-800 dark:text-indigo-300">{highlights.mostActive.username}</p>
-                <p className="text-xs text-indigo-700 dark:text-indigo-400">{highlights.mostActive.gamesPlayed} games played</p>
+            <div className="flex items-center gap-2 sm:gap-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg sm:rounded-xl p-2 sm:p-3">
+              <Zap size={16} className="text-indigo-600 shrink-0 sm:w-5 sm:h-5" />
+              <div className="min-w-0">
+                <p className="text-[10px] sm:text-xs text-indigo-600 dark:text-indigo-400 font-semibold uppercase tracking-wide">Most Active</p>
+                <p className="font-bold text-sm sm:text-base text-indigo-800 dark:text-indigo-300 truncate">{highlights.mostActive.username}</p>
+                <p className="text-[10px] sm:text-xs text-indigo-700 dark:text-indigo-400">{highlights.mostActive.gamesPlayed} games</p>
               </div>
             </div>
           )}
         </div>
       ) : null}
 
-      {/* Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      {/* Table — compact on mobile, horizontal scroll */}
+      <div className="overflow-x-auto -mx-0.5 min-w-0">
+        <table className="w-full text-xs sm:text-sm min-w-[320px]">
           <thead>
-            <tr className="border-b border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase">
-              <th className="pb-2 text-left font-medium w-8">#</th>
-              <th className="pb-2 text-left font-medium">Player</th>
-              <th className="pb-2 text-center font-medium">Games</th>
-              <th className="pb-2 text-center font-medium">W/D/L</th>
-              <th className="pb-2 text-center font-medium">Win%</th>
-              <th className="pb-2 text-right font-medium">Rating Δ</th>
-              <th className="pb-2 text-right font-medium"></th>
+            <tr className="border-b border-gray-200 dark:border-gray-700 text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 uppercase">
+              <th className="pb-1.5 sm:pb-2 text-left font-medium w-6 sm:w-8">#</th>
+              <th className="pb-1.5 sm:pb-2 text-left font-medium">Player</th>
+              <th className="pb-1.5 sm:pb-2 text-center font-medium">G</th>
+              <th className="pb-1.5 sm:pb-2 text-center font-medium">W/D/L</th>
+              <th className="pb-1.5 sm:pb-2 text-center font-medium">%</th>
+              <th className="pb-1.5 sm:pb-2 text-right font-medium">Δ</th>
+              <th className="pb-1.5 sm:pb-2 text-right font-medium w-8"></th>
             </tr>
           </thead>
           <tbody>
             {(entries || []).map((e) => (
               <tr key={e.memberId} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                <td className="py-2.5 text-gray-500 text-sm font-medium">{rankIcon(e.rank)}</td>
-                <td className="py-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-gray-900 dark:text-gray-100">{e.username}</span>
-                  </div>
+                <td className="py-2 sm:py-2.5 text-gray-500 text-xs sm:text-sm font-medium">{rankIcon(e.rank)}</td>
+                <td className="py-2 sm:py-2.5">
+                  <span className="font-semibold text-gray-900 dark:text-gray-100 truncate max-w-[80px] sm:max-w-none block">{e.username}</span>
                 </td>
-                <td className="py-2.5 text-center font-bold">{e.gamesPlayed || '—'}</td>
-                <td className="py-2.5 text-center">
+                <td className="py-2 sm:py-2.5 text-center font-bold">{e.gamesPlayed || '—'}</td>
+                <td className="py-2 sm:py-2.5 text-center">
                   {e.gamesPlayed > 0 ? (
                     <span>
                       <span className="text-green-600">{e.wins}</span>
@@ -172,21 +170,21 @@ function LeaderboardTable({ entries, highlights, onScout }: Pick<LeaderboardData
                     </span>
                   ) : <span className="text-gray-300">—</span>}
                 </td>
-                <td className="py-2.5 text-center">
+                <td className="py-2 sm:py-2.5 text-center">
                   {e.winRate !== null ? (
                     <span className={`font-bold ${e.winRate >= 60 ? 'text-green-600' : e.winRate >= 50 ? 'text-indigo-600' : e.winRate >= 40 ? 'text-yellow-600' : 'text-red-500'}`}>
                       {e.winRate}%
                     </span>
                   ) : <span className="text-gray-300">—</span>}
                 </td>
-                <td className="py-2.5 text-right">{ratingBadge(e.ratingDelta)}</td>
-                <td className="py-2.5 text-right">
+                <td className="py-2 sm:py-2.5 text-right">{ratingBadge(e.ratingDelta)}</td>
+                <td className="py-2 sm:py-2.5 text-right">
                   <button
                     onClick={() => onScout(e.username)}
                     className="inline-flex items-center justify-center p-1.5 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/30 rounded-md transition-colors"
                     title="Scouting Report"
                   >
-                    <Target size={16} />
+                    <Target size={14} className="sm:w-4 sm:h-4" />
                   </button>
                 </td>
               </tr>
@@ -203,60 +201,57 @@ function LeaderboardTable({ entries, highlights, onScout }: Pick<LeaderboardData
 
 function TiltLeaderboardTable({ data }: { data: TiltLeaderboardData }) {
   return (
-    <div className="space-y-8">
-      {/* Iron Mind */}
+    <div className="space-y-4 sm:space-y-6">
       <div>
-        <h3 className="text-sm font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-2 mb-3">
-          <Brain size={18} /> The Iron Mind (Win rate after a loss)
+        <h3 className="text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5 mb-2 sm:mb-3">
+          <Brain size={14} className="sm:w-[18px] sm:h-[18px]" /> <span className="truncate">Iron Mind (win rate after loss)</span>
         </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto -mx-0.5 min-w-0">
+          <table className="w-full text-xs sm:text-sm min-w-[260px]">
             <thead>
-              <tr className="border-b border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase">
-                <th className="pb-2 text-left font-medium w-8">#</th>
-                <th className="pb-2 text-left font-medium">Player</th>
-                <th className="pb-2 text-center font-medium">Games After Loss</th>
-                <th className="pb-2 text-right font-medium">Resilience (Win %)</th>
+              <tr className="border-b border-gray-200 dark:border-gray-700 text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 uppercase">
+                <th className="pb-1.5 sm:pb-2 text-left font-medium w-6">#</th>
+                <th className="pb-1.5 sm:pb-2 text-left font-medium">Player</th>
+                <th className="pb-1.5 sm:pb-2 text-center font-medium">Games</th>
+                <th className="pb-1.5 sm:pb-2 text-right font-medium">%</th>
               </tr>
             </thead>
             <tbody>
               {!data || !data.ironMindLeaderboard || data.ironMindLeaderboard.length === 0 ? (
-                <tr><td colSpan={4} className="py-4 text-center text-gray-400">Not enough data.</td></tr>
+                <tr><td colSpan={4} className="py-3 text-center text-gray-400 text-xs">Not enough data.</td></tr>
               ) : data.ironMindLeaderboard.map((e, i) => (
                 <tr key={e.username} className="border-b border-gray-100 dark:border-gray-800">
-                  <td className="py-2.5 text-gray-500 text-sm font-medium">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}</td>
-                  <td className="py-2.5 font-semibold text-gray-900 dark:text-gray-100">{e.username}</td>
-                  <td className="py-2.5 text-center">{e.ironMindGames}</td>
-                  <td className="py-2.5 text-right font-bold text-indigo-600 dark:text-indigo-400">{e.ironMindRating}%</td>
+                  <td className="py-2 sm:py-2.5 text-gray-500 font-medium">{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}</td>
+                  <td className="py-2 sm:py-2.5 font-semibold text-gray-900 dark:text-gray-100 truncate max-w-[100px] sm:max-w-none">{e.username}</td>
+                  <td className="py-2 sm:py-2.5 text-center">{e.ironMindGames}</td>
+                  <td className="py-2 sm:py-2.5 text-right font-bold text-indigo-600 dark:text-indigo-400">{e.ironMindRating}%</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
-
-      {/* Biggest Tilter */}
       <div>
-        <h3 className="text-sm font-bold text-red-600 dark:text-red-400 flex items-center gap-2 mb-3">
-          <TrendingDown size={18} /> Biggest Tilter (Largest session rating drop)
+        <h3 className="text-xs sm:text-sm font-bold text-red-600 dark:text-red-400 flex items-center gap-1.5 mb-2 sm:mb-3">
+          <TrendingDown size={14} className="sm:w-[18px] sm:h-[18px]" /> <span className="truncate">Biggest Tilter</span>
         </h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="overflow-x-auto -mx-0.5 min-w-0">
+          <table className="w-full text-xs sm:text-sm min-w-[200px]">
             <thead>
-              <tr className="border-b border-gray-200 dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400 uppercase">
-                <th className="pb-2 text-left font-medium w-8">#</th>
-                <th className="pb-2 text-left font-medium">Player</th>
-                <th className="pb-2 text-right font-medium">Session Rating Drop</th>
+              <tr className="border-b border-gray-200 dark:border-gray-700 text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 uppercase">
+                <th className="pb-1.5 sm:pb-2 text-left font-medium w-6">#</th>
+                <th className="pb-1.5 sm:pb-2 text-left font-medium">Player</th>
+                <th className="pb-1.5 sm:pb-2 text-right font-medium">Drop</th>
               </tr>
             </thead>
             <tbody>
               {!data || !data.tilterLeaderboard || data.tilterLeaderboard.length === 0 ? (
-                <tr><td colSpan={3} className="py-4 text-center text-gray-400">No significant tilt sessions.</td></tr>
+                <tr><td colSpan={3} className="py-3 text-center text-gray-400 text-xs">No significant tilt sessions.</td></tr>
               ) : data.tilterLeaderboard.map((e, i) => (
                 <tr key={e.username} className="border-b border-gray-100 dark:border-gray-800">
-                  <td className="py-2.5 text-gray-500 text-sm font-medium">{i === 0 ? '📉' : `#${i + 1}`}</td>
-                  <td className="py-2.5 font-semibold text-gray-900 dark:text-gray-100">{e.username}</td>
-                  <td className="py-2.5 text-right font-bold text-red-500">-{e.biggestTiltDrop} pts</td>
+                  <td className="py-2 sm:py-2.5 text-gray-500 font-medium">{i === 0 ? '📉' : `#${i + 1}`}</td>
+                  <td className="py-2 sm:py-2.5 font-semibold text-gray-900 dark:text-gray-100 truncate max-w-[100px] sm:max-w-none">{e.username}</td>
+                  <td className="py-2 sm:py-2.5 text-right font-bold text-red-500">-{e.biggestTiltDrop}</td>
                 </tr>
               ))}
             </tbody>
@@ -356,33 +351,33 @@ export default function GroupDetailPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-      <Link href="/dashboard/groups" className="text-sm text-indigo-600 hover:underline flex items-center gap-1">
+    <div className="max-w-4xl mx-auto px-3 py-4 sm:px-4 sm:py-6 space-y-4 sm:space-y-6 min-w-0">
+      <Link href="/dashboard/groups" className="text-xs sm:text-sm text-indigo-600 hover:underline flex items-center gap-1">
         ← Groups
       </Link>
 
-      {/* Group header */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-        <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{group.name}</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+      {/* Group header — compact on mobile */}
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-3 sm:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 truncate">{group.name}</h1>
+            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
               {members.length} member{members.length !== 1 ? 's' : ''}
             </p>
           </div>
           <button
             onClick={handleSync}
             disabled={isSyncing}
-            className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-sm font-medium text-gray-700 dark:text-gray-300 rounded-lg transition-colors disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs sm:text-sm font-medium text-gray-700 dark:text-gray-300 rounded-lg transition-colors disabled:opacity-50 shrink-0"
           >
-            <RefreshCw size={14} className={isSyncing ? "animate-spin" : ""} />
-            {isSyncing ? 'Syncing...' : 'Sync Data'}
+            <RefreshCw size={12} className={isSyncing ? "animate-spin" : ""} />
+            {isSyncing ? '…' : 'Sync'}
           </button>
         </div>
 
-        {/* Add member */}
-        <div className="mt-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-2">
+        {/* Add member — single row on mobile */}
+        <div className="mt-3 sm:mt-4">
+          <p className="text-[10px] sm:text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-1.5 sm:mb-2">
             Add member
           </p>
           <AddMemberForm
@@ -394,23 +389,25 @@ export default function GroupDetailPage() {
           />
         </div>
 
-        {/* Member chips */}
+        {/* Member chips — smaller, scroll on mobile if many */}
         {members.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {members.map((m) => (
-              <div key={m.id}
-                className="flex items-center gap-1.5 bg-gray-100 dark:bg-gray-800 rounded-full px-3 py-1 text-sm">
-                <span className="text-gray-700 dark:text-gray-300">{m.username}</span>
-                <button
-                  onClick={() => removeMember(m.id)}
-                  disabled={removingId === m.id}
-                  className="text-gray-400 hover:text-red-500 transition-colors disabled:opacity-30"
-                  title="Remove"
-                >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
+          <div className="mt-3 sm:mt-4 overflow-x-auto -mx-0.5">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2 min-w-0">
+              {members.map((m) => (
+                <div key={m.id}
+                  className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 rounded-full px-2 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm shrink-0">
+                  <span className="text-gray-700 dark:text-gray-300 max-w-[100px] sm:max-w-none truncate">{m.username}</span>
+                  <button
+                    onClick={() => removeMember(m.id)}
+                    disabled={removingId === m.id}
+                    className="text-gray-400 hover:text-red-500 transition-colors disabled:opacity-30 p-0.5"
+                    title="Remove"
+                  >
+                    <Trash2 size={10} />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -418,43 +415,43 @@ export default function GroupDetailPage() {
       <AwardsGrid groupId={groupId} weekParam={weekParam} syncTrigger={syncTrigger} />
 
       {/* Leaderboards */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5">
-        {/* Week selector */}
-        <div className="flex items-center justify-between mb-5 flex-wrap gap-4">
-          <div className="flex items-center gap-2">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-3 sm:p-5">
+        {/* Tabs + week selector — stack on mobile, compact buttons */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-3 sm:mb-5">
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5 -mx-0.5">
             <button
               onClick={() => setTab('rating')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors ${
+              className={`px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors shrink-0 ${
                 tab === 'rating' 
                   ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' 
                   : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
               }`}
             >
-              Standard Rating
+              Rating
             </button>
             <button
               onClick={() => setTab('tilt')}
-              className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
+              className={`px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm font-medium rounded-lg transition-colors flex items-center gap-1 shrink-0 ${
                 tab === 'tilt' 
                   ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' 
                   : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
               }`}
             >
-              <Brain size={14} /> Psychology
+              <Brain size={12} /> Psychology
             </button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
             <button onClick={() => setWeekOffset((o) => o - 1)}
-              className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
-              <ChevronLeft size={16} />
+              className="p-1 sm:p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
+              <ChevronLeft size={14} />
             </button>
-            <span className="text-sm text-gray-600 dark:text-gray-400 min-w-[160px] text-center">
+            <span className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 min-w-[120px] sm:min-w-[160px] text-center">
               {leaderboard ? formatWeek(leaderboard.weekStart) : '…'}
             </span>
             <button onClick={() => setWeekOffset((o) => Math.min(0, o + 1))}
               disabled={weekOffset >= 0}
-              className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-30">
-              <ChevronRight size={16} />
+              className="p-1 sm:p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-30">
+              <ChevronRight size={14} />
             </button>
           </div>
         </div>

@@ -33,14 +33,15 @@ export function HourGrid({ stats }: { stats: HourGridStat[] }) {
   }));
 
   return (
-    <div>
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(12, 1fr)',
-          gap: 4,
-        }}
-      >
+    <div className="min-w-0">
+      <div className="overflow-x-auto pb-1 -mx-0.5">
+        <div
+          className="grid gap-1 sm:gap-2"
+          style={{
+            gridTemplateColumns: 'repeat(12, minmax(26px, 1fr))',
+            minWidth: 320,
+          }}
+        >
         {[0, 12].map((offset) =>
           displayStats.slice(offset, offset + 12).map((h) => {
             const hasData = h.games >= 2;
@@ -52,9 +53,9 @@ export function HourGrid({ stats }: { stats: HourGridStat[] }) {
                 key={h.hour}
                 onMouseEnter={() => setHovered(h)}
                 onMouseLeave={() => setHovered(null)}
+                className="h-10 sm:h-12 md:h-[52px]"
                 style={{
-                  height: 52,
-                  borderRadius: 8,
+                  borderRadius: 6,
                   cursor: 'default',
                   background: hasData ? `${col}18` : 'rgba(255,255,255,0.03)',
                   border: `1px solid ${hasData ? `${col}35` : 'rgba(255,255,255,0.06)'}`,
@@ -115,6 +116,7 @@ export function HourGrid({ stats }: { stats: HourGridStat[] }) {
             );
           }),
         )}
+        </div>
       </div>
 
       {hovered && hovered.games >= 2 && (

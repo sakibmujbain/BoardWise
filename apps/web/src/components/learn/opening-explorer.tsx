@@ -199,7 +199,7 @@ export function OpeningExplorer({ opening, practiceMode = false, variationName, 
       </div>
 
       <div className="flex flex-col lg:flex-row gap-4 items-start">
-        <div className="relative shrink-0">
+        <div className="relative z-0 shrink-0 isolate">
           <Chessboard
             options={{
               position: currentFen,

@@ -46,16 +46,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       />
       <Sidebar />
       <main
+        className="flex-1 overflow-x-hidden overflow-y-auto relative px-4 py-5 sm:px-6 sm:py-6 md:px-8 md:py-8"
         style={{
           flex: 1,
           overflowX: 'hidden',
           overflowY: 'auto',
-          padding: '32px 36px',
-          paddingTop: 'max(32px, calc(56px + 16px))',
+          paddingTop: 'max(24px, calc(56px + 12px))',
           zIndex: 1,
           position: 'relative',
         }}
-        className="md:[padding-top:32px]"
       >
         {children}
       </main>

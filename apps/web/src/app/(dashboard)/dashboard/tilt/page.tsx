@@ -246,32 +246,24 @@ export default function TiltCoachPage() {
       />
 
       <div
+        className="min-w-0 px-4 py-5 sm:px-6 md:px-8 md:py-8"
         style={{
           position: 'relative',
           zIndex: 1,
           display: 'flex',
           flexDirection: 'column',
-          gap: 20,
+          gap: 16,
           maxWidth: 1100,
           margin: '0 auto',
-          padding: '32px 36px',
         }}
       >
         {/* ── HEADER ── */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 16,
-          }}
-        >
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>
             <h1
+              className="text-xl sm:text-2xl md:text-[30px]"
               style={{
                 margin: 0,
-                fontSize: 30,
                 fontWeight: 900,
                 letterSpacing: '-0.03em',
                 fontFamily: 'Georgia, serif',
@@ -283,9 +275,9 @@ export default function TiltCoachPage() {
               Tilt & Time Coach
             </h1>
             <p
+              className="text-xs sm:text-sm mt-1"
               style={{
                 margin: '4px 0 0',
-                fontSize: 13,
                 color: '#86efac',
                 opacity: 0.5,
                 fontFamily: 'system-ui',
@@ -294,15 +286,14 @@ export default function TiltCoachPage() {
               Understand when you lose your mind — and your rating
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div className="flex flex-wrap gap-1.5 sm:gap-2">
             {TIME_CLASSES.map((t) => (
               <button
                 key={t.value}
                 onClick={() => setTimeClass(t.value)}
+                className="px-2.5 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm"
                 style={{
-                  padding: '7px 16px',
                   borderRadius: 99,
-                  fontSize: 12,
                   fontWeight: timeClass === t.value ? 700 : 500,
                   cursor: 'pointer',
                   fontFamily: 'system-ui',
@@ -326,25 +317,14 @@ export default function TiltCoachPage() {
         </div>
 
         {/* ── ROW 1: TILT DIAL + RECOMMENDATIONS ── */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '320px 1fr',
-            gap: 16,
-          }}
-        >
+        <div className="grid grid-cols-1 md:grid-cols-[320px_1fr] gap-3 sm:gap-4 min-w-0">
           <div
+            className="p-4 sm:p-5 md:p-6 flex flex-col items-center relative overflow-hidden min-w-0"
             style={{
               ...glass({
                 background: 'rgba(10,4,4,0.75)',
                 border: '1px solid rgba(239,68,68,0.18)',
               }),
-              padding: '24px 28px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              position: 'relative',
-              overflow: 'hidden',
             }}
           >
             <div
@@ -368,32 +348,20 @@ export default function TiltCoachPage() {
             >
               Overall Tilt Risk
             </span>
-            <TiltDial score={tiltScore} />
-            <div style={{ display: 'flex', gap: 20, marginTop: 8 }}>
+            <div className="scale-75 sm:scale-90 md:scale-100 origin-center">
+              <TiltDial score={tiltScore} />
+            </div>
+            <div className="flex gap-4 sm:gap-6 md:gap-5 mt-1">
               {[
                 [data.totalGames.toString(), 'Games'],
                 [data.totalSessions.toString(), 'Sessions'],
                 [data.avgSessionLength.toString(), 'Avg/Session'],
               ].map(([v, l]) => (
-                <div key={String(l)} style={{ textAlign: 'center' }}>
-                  <div
-                    style={{
-                      fontSize: 18,
-                      fontWeight: 900,
-                      color: '#f0fdf4',
-                      fontFamily: 'Georgia, serif',
-                    }}
-                  >
+                <div key={String(l)} className="text-center">
+                  <div className="text-base sm:text-lg font-black text-foreground" style={{ fontFamily: 'Georgia, serif' }}>
                     {v}
                   </div>
-                  <div
-                    style={{
-                      fontSize: 9,
-                      color: '#86efac',
-                      opacity: 0.45,
-                      fontFamily: 'system-ui',
-                    }}
-                  >
+                  <div className="text-[9px] text-[#86efac] opacity-45" style={{ fontFamily: 'system-ui' }}>
                     {l}
                   </div>
                 </div>
@@ -402,13 +370,8 @@ export default function TiltCoachPage() {
           </div>
 
           <div
-            style={{
-              ...glass(),
-              padding: '20px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 0,
-            }}
+            className="p-4 sm:p-5 min-w-0 flex flex-col gap-0"
+            style={glass()}
           >
             <span style={labelStyle}>Smart Stop Rules</span>
             <p
@@ -490,14 +453,8 @@ export default function TiltCoachPage() {
         </div>
 
         {/* ── ROW 2: TILT CASCADE + SESSION FATIGUE ── */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: 16,
-          }}
-        >
-          <div style={{ ...glass(), padding: '22px 24px' }}>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 min-w-0">
+          <div className="p-4 sm:p-5 min-w-0" style={glass()}>
             <span style={labelStyle}>Tilt Cascade</span>
             <p
               style={{
@@ -524,7 +481,7 @@ export default function TiltCoachPage() {
             <TiltCascade data={consecCascade} />
           </div>
 
-          <div style={{ ...glass(), padding: '22px 24px' }}>
+          <div className="p-4 sm:p-5 min-w-0" style={glass()}>
             <span style={labelStyle}>Session Fatigue</span>
             <p
               style={{
@@ -553,14 +510,8 @@ export default function TiltCoachPage() {
         </div>
 
         {/* ── ROW 3: HOUR GRID + DAY RADIAL ── */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1.3fr 1fr',
-            gap: 16,
-          }}
-        >
-          <div style={{ ...glass(), padding: '22px 24px' }}>
+        <div className="grid grid-cols-1 md:grid-cols-[1.3fr_1fr] gap-3 sm:gap-4 min-w-0">
+          <div className="p-4 sm:p-5 min-w-0 overflow-hidden" style={glass()}>
             <span style={labelStyle}>Best Hours to Play</span>
             <p
               style={{
@@ -587,7 +538,7 @@ export default function TiltCoachPage() {
             <HourGrid stats={data.hourlyStats} />
           </div>
 
-          <div style={{ ...glass(), padding: '22px 24px' }}>
+          <div className="p-4 sm:p-5 min-w-0" style={glass()}>
             <span style={labelStyle}>Best Days to Play</span>
             <p
               style={{
@@ -616,107 +567,57 @@ export default function TiltCoachPage() {
         </div>
 
         {/* ── ROW 4: SESSION LOG ── */}
-        <div style={{ ...glass(), padding: '22px 24px' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              marginBottom: 20,
-            }}
-          >
+        <div className="p-4 sm:p-5 min-w-0 overflow-hidden" style={glass()}>
+          <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 mb-4">
             <div>
               <span style={labelStyle}>Session Log</span>
-              <p
-                style={{
-                  fontSize: 17,
-                  fontWeight: 800,
-                  margin: 0,
-                  fontFamily: 'Georgia, serif',
-                  color: '#f0fdf4',
-                }}
-              >
+              <p className="text-base sm:text-lg font-bold m-0 text-foreground" style={{ fontFamily: 'Georgia, serif' }}>
                 Recent sessions
               </p>
             </div>
-            <div
-              style={{
-                display: 'flex',
-                gap: 14,
-                fontSize: 10,
-                color: '#86efac',
-                opacity: 0.5,
-                fontFamily: 'system-ui',
-                alignItems: 'center',
-              }}
-            >
+            <div className="flex flex-wrap gap-3 text-[10px] text-[#86efac] opacity-50 items-center" style={{ fontFamily: 'system-ui' }}>
               {[
                 ['#22c55e', 'Good (55%+)'],
                 ['#eab308', 'Average'],
                 ['#ef4444', 'Bad (<40%)'],
               ].map(([c, l]) => (
-                <div
-                  key={String(l)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 5 }}
-                >
-                  <div
-                    style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: 2,
-                      background: c as string,
-                    }}
-                  />
+                <div key={String(l)} className="flex items-center gap-1.5">
+                  <div className="w-2 h-2 rounded-sm shrink-0" style={{ background: c as string }} />
                   {l}
                 </div>
               ))}
             </div>
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '60px 1fr 90px 60px 70px 70px',
-              gap: 8,
-              padding: '0 16px 8px',
-              borderBottom: '1px solid rgba(34,197,94,0.1)',
-            }}
-          >
-            {['Date', 'Games', 'Win Rate', '%', 'Rating Δ', 'Duration'].map(
-              (h) => (
-                <span
-                  key={h}
-                  style={{
-                    fontSize: 9,
-                    color: '#86efac',
-                    opacity: 0.35,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.1em',
-                    fontFamily: 'system-ui',
-                    fontWeight: 700,
-                  }}
-                >
-                  {h}
-                </span>
-              ),
-            )}
+          <div className="overflow-x-auto -mx-1 min-w-0">
+            <div className="min-w-[320px]">
+              <div
+                className="grid gap-1.5 sm:gap-2 py-1 sm:py-2 border-b border-[rgba(34,197,94,0.1)]"
+                style={{
+                  gridTemplateColumns: '52px 1fr 72px 44px 56px 56px',
+                }}
+              >
+                {['Date', 'Games', 'Win%', '%', 'Δ', 'Time'].map((h) => (
+                  <span
+                    key={h}
+                    className="text-[8px] sm:text-[9px] uppercase tracking-wider font-bold text-[#86efac] opacity-35 shrink-0"
+                    style={{ fontFamily: 'system-ui' }}
+                  >
+                    {h}
+                  </span>
+                ))}
+              </div>
+              {sessionRows.length === 0 ? (
+                <p className="py-4 px-2 text-xs text-[#86efac] opacity-50" style={{ fontFamily: 'system-ui' }}>
+                  No sessions found.
+                </p>
+              ) : (
+                sessionRows.map((s, i) => (
+                  <SessionRow key={i} s={s} compact />
+                ))
+              )}
+            </div>
           </div>
-
-          {sessionRows.length === 0 ? (
-            <p
-              style={{
-                padding: '16px',
-                fontSize: 12,
-                color: '#86efac',
-                opacity: 0.5,
-                fontFamily: 'system-ui',
-              }}
-            >
-              No sessions found.
-            </p>
-          ) : (
-            sessionRows.map((s, i) => <SessionRow key={i} s={s} />)
-          )}
         </div>
       </div>
     </div>

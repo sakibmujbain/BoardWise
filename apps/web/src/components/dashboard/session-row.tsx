@@ -21,31 +21,36 @@ export interface SessionRowData {
   duration: number;
 }
 
-export function SessionRow({ s }: { s: SessionRowData }) {
+const GRID_COLS = '52px 1fr 72px 44px 56px 56px';
+const GRID_COLS_WIDE = '60px 1fr 90px 60px 70px 70px';
+
+export function SessionRow({ s, compact }: { s: SessionRowData; compact?: boolean }) {
   const [hov, setHov] = useState(false);
   const isGood = s.winRate >= 55;
   const isBad = s.winRate < 40;
 
   return (
     <div
+      className="session-log-grid"
       style={{
         display: 'grid',
-        gridTemplateColumns: '60px 1fr 90px 60px 70px 70px',
+        gridTemplateColumns: compact ? GRID_COLS : GRID_COLS_WIDE,
         alignItems: 'center',
-        padding: '12px 16px',
+        padding: compact ? '8px 12px' : '12px 16px',
         borderBottom: '1px solid rgba(34,197,94,0.07)',
         background: hov ? 'rgba(34,197,94,0.04)' : 'transparent',
         transition: 'background 0.15s',
         cursor: 'default',
-        gap: 8,
+        gap: compact ? 6 : 8,
         borderLeft: `3px solid ${isBad ? '#ef4444' : isGood ? '#22c55e' : '#eab308'}`,
+        minWidth: compact ? 320 : undefined,
       }}
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
     >
       <span
+        className="text-[10px] sm:text-xs shrink-0"
         style={{
-          fontSize: 11,
           color: '#86efac',
           opacity: 0.5,
           fontFamily: 'system-ui',
@@ -92,11 +97,10 @@ export function SessionRow({ s }: { s: SessionRowData }) {
           />
         ))}
         <span
+          className="text-[9px] sm:text-[10px] ml-1 shrink-0"
           style={{
-            fontSize: 10,
             color: '#86efac',
             opacity: 0.4,
-            marginLeft: 4,
             fontFamily: 'system-ui',
           }}
         >
@@ -122,11 +126,9 @@ export function SessionRow({ s }: { s: SessionRowData }) {
       </div>
 
       <span
+        className="text-xs font-bold text-right shrink-0"
         style={{
-          fontSize: 12,
-          fontWeight: 800,
           color: winColor(s.winRate),
-          textAlign: 'right',
           fontFamily: 'system-ui',
         }}
       >
@@ -134,10 +136,8 @@ export function SessionRow({ s }: { s: SessionRowData }) {
       </span>
 
       <span
+        className="text-[10px] sm:text-xs font-semibold text-right shrink-0 tabular-nums"
         style={{
-          fontSize: 12,
-          fontWeight: 700,
-          textAlign: 'right',
           fontFamily: 'monospace',
           color: s.ratingChange >= 0 ? '#22c55e' : '#ef4444',
         }}
@@ -147,11 +147,10 @@ export function SessionRow({ s }: { s: SessionRowData }) {
       </span>
 
       <span
+        className="text-[9px] sm:text-[11px] text-right shrink-0"
         style={{
-          fontSize: 11,
           color: '#86efac',
           opacity: 0.4,
-          textAlign: 'right',
           fontFamily: 'system-ui',
         }}
       >
