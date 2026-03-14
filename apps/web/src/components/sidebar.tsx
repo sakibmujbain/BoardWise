@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
 import {
   LayoutDashboard, Swords, TrendingUp, PieChart,
-  BookOpen, Brain, Users, Settings, LogOut, Menu, X, GraduationCap,
+  BookOpen, Brain, Users, Settings, Menu, X, GraduationCap, Target,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +25,7 @@ const navItems: NavItem[] = [
   { href: '/dashboard/openings',   label: 'Openings',   icon: BookOpen },
   { href: '/dashboard/learn',      label: 'Learn',       icon: GraduationCap },
   { href: '/dashboard/tilt',       label: 'Tilt Coach', icon: Brain },
+  { href: '/dashboard/opponent',    label: 'Opponent',   icon: Target },
   { href: '/dashboard/groups',     label: 'Groups',     icon: Users },
   { href: '/settings',             label: 'Settings',   icon: Settings },
 ];

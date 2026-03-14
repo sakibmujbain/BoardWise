@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .routers.analysis import router as analysis_router
+from .routers.opponent import router as opponent_router
 from .services.engine import engine_manager
 
 _start_time = time.time()
@@ -38,6 +39,7 @@ app.add_middleware(
 )
 
 app.include_router(analysis_router)
+app.include_router(opponent_router)
 
 
 @app.get("/health")

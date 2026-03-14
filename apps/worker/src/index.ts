@@ -4,6 +4,7 @@ import { QUEUE_NAMES, JOB_TYPES } from '@chess/shared';
 import { createRedisConnection } from './lib/redis';
 import { handleSyncUser } from './jobs/sync-user';
 import { handleAnalyzeGame } from './jobs/analyze-game';
+import { handleAnalyzeOpponent } from './jobs/analyze-opponent';
 
 console.log('[worker] Starting BoardWise Worker...');
 
@@ -41,6 +42,17 @@ const analysisWorker = new Worker(
   { connection: createRedisConnection(), concurrency: 1 },
 );
 
+const opponentWorker = new Worker(
+  QUEUE_NAMES.OPPONENT,
+  async (job) => {
+    if (job.name === JOB_TYPES.ANALYZE_OPPONENT) {
+      return handleAnalyzeOpponent(job);
+    }
+    console.warn(`[worker] Unknown opponent job: ${job.name}`);
+  },
+  { connection: createRedisConnection(), concurrency: 1 },
+);
+
 syncWorker.on('completed', (job) => {
   console.log(`[worker] ${job.name} completed (${job.id})`);
 });
@@ -57,10 +69,19 @@ analysisWorker.on('failed', (job, err) => {
   console.error(`[worker] ${job?.name} failed (${job?.id}):`, err.message);
 });
 
+opponentWorker.on('completed', (job) => {
+  console.log(`[worker] ${job.name} completed (${job.id})`);
+});
+
+opponentWorker.on('failed', (job, err) => {
+  console.error(`[worker] ${job?.name} failed (${job?.id}):`, err.message);
+});
+
 async function shutdown() {
   console.log('[worker] Shutting down...');
   await syncWorker.close();
   await analysisWorker.close();
+  await opponentWorker.close();
   process.exit(0);
 }
 

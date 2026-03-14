@@ -289,3 +289,29 @@ export const groupMembersRelations = relations(groupMembers, ({ one }) => ({
 export const aggGroupWeeklyRelations = relations(aggGroupWeekly, ({ one }) => ({
   group: one(groups, { fields: [aggGroupWeekly.groupId], references: [groups.id] }),
 }));
+
+// ─── Opponent Analyzer (Phase 8) ───
+
+export const opponentProfiles = pgTable(
+  'opponent_profiles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    platform: varchar('platform', { length: 50 }).notNull().default('chesscom'),
+    username: varchar('username', { length: 100 }).notNull(),
+    statSummary: jsonb('stat_summary'),
+    gamesAnalyzed: integer('games_analyzed').notNull().default(0),
+    lastStatAt: timestamp('last_stat_at', { withTimezone: true }),
+    stockfishPatterns: jsonb('stockfish_patterns'),
+    stockfishStatus: varchar('stockfish_status', { length: 20 }).notNull().default('none'),
+    stockfishError: text('stockfish_error'),
+    stockfishGamesAnalyzed: integer('stockfish_games_analyzed').notNull().default(0),
+    lastStockfishAt: timestamp('last_stockfish_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('opponent_profiles_platform_username_idx').on(table.platform, table.username),
+    index('opponent_profiles_username_idx').on(table.username),
+    index('opponent_profiles_stockfish_status_idx').on(table.stockfishStatus),
+  ],
+);

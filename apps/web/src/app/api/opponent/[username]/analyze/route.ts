@@ -1,0 +1,134 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { getRedis } from '@/lib/redis';
+import { Queue } from 'bullmq';
+import { QUEUE_NAMES, JOB_TYPES } from '@chess/shared';
+import { chesscomClient } from '@/lib/chesscom-client';
+import { db } from '@chess/db';
+import { sql } from 'drizzle-orm';
+
+const DAILY_LIMIT = 5;
+const CACHE_HOURS = 24;
+const GAME_COUNT = 25;
+
+function getOpponentQueue() {
+  const redis = getRedis();
+  return new Queue(QUEUE_NAMES.OPPONENT, { connection: redis });
+}
+
+function dailyKey(userId: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  return `opponent:daily:${userId}:${today}`;
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ username: string }> },
+) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const { username } = await params;
+  const uname = username.toLowerCase();
+  const userId = session.user.id;
+
+  const player = await chesscomClient.getPlayer(uname);
+  if (!player) return NextResponse.json({ error: 'Player not found on Chess.com' }, { status: 404 });
+
+  const redis = getRedis();
+  const dailyCountRaw = await redis.get(dailyKey(userId));
+  const dailyCount = parseInt(dailyCountRaw ?? '0', 10);
+
+  if (dailyCount >= DAILY_LIMIT) {
+    return NextResponse.json(
+      {
+        error: `Daily limit reached. You can run ${DAILY_LIMIT} opponent analyses per day.`,
+        remaining: 0,
+      },
+      { status: 429 },
+    );
+  }
+
+  const cooldownKey = `opponent:cooldown:${uname}`;
+  const cooldownHit = await redis.get(cooldownKey);
+  if (cooldownHit) {
+    return NextResponse.json(
+      {
+        error: `${uname} was analyzed recently. Refresh available in ${CACHE_HOURS}h.`,
+        cooldown: true,
+      },
+      { status: 429 },
+    );
+  }
+
+  await db.execute(sql`
+    INSERT INTO opponent_profiles (platform, username, stockfish_status)
+    VALUES ('chesscom', ${uname}, 'queued')
+    ON CONFLICT (platform, username) DO UPDATE
+      SET stockfish_status = 'queued',
+          stockfish_error  = NULL,
+          updated_at       = NOW()
+  `);
+
+  const queue = getOpponentQueue();
+  await queue.add(
+    JOB_TYPES.ANALYZE_OPPONENT,
+    {
+      username: uname,
+      platform: 'chesscom',
+      requestedByUserId: userId,
+      gameCount: GAME_COUNT,
+    },
+    {
+      attempts: 2,
+      backoff: { type: 'exponential', delay: 5000 },
+    },
+  );
+
+  const pipe = redis.pipeline();
+  pipe.incr(dailyKey(userId));
+  pipe.expire(dailyKey(userId), 60 * 60 * 26);
+  pipe.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');
+  await pipe.exec();
+
+  const remaining = DAILY_LIMIT - dailyCount - 1;
+
+  return NextResponse.json({
+    queued: true,
+    username: uname,
+    remaining,
+    message: `Stockfish analysis queued for ${uname}. Poll status to check progress.`,
+  });
+}
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ username: string }> },
+) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+  const { username } = await params;
+  const uname = username.toLowerCase();
+
+  const rows = await db.execute(sql`
+    SELECT stockfish_status, stockfish_games_analyzed, last_stockfish_at, stockfish_error
+    FROM opponent_profiles
+    WHERE platform = 'chesscom' AND lower(username) = ${uname}
+  `);
+  const profile = (rows as unknown as Array<Record<string, unknown>>)[0] ?? null;
+
+  const redis = getRedis();
+  const userId = session.user.id;
+  const dailyCountRaw = await redis.get(dailyKey(userId));
+  const remaining = DAILY_LIMIT - parseInt(dailyCountRaw ?? '0', 10);
+
+  return NextResponse.json({
+    status: profile?.stockfish_status ?? 'none',
+    gamesAnalyzed: profile?.stockfish_games_analyzed ?? 0,
+    lastAnalyzedAt: profile?.last_stockfish_at ?? null,
+    error: profile?.stockfish_error ?? null,
+    dailyRemaining: Math.max(0, remaining),
+  });
+}

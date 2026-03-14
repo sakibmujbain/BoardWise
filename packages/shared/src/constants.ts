@@ -21,6 +21,7 @@ export const JOB_TYPES = {
   SYNC_GROUP: 'SYNC_GROUP',
   ANALYZE_GAME_FAST: 'ANALYZE_GAME_FAST',
   ANALYZE_GAME_DEEP: 'ANALYZE_GAME_DEEP',
+  ANALYZE_OPPONENT: 'ANALYZE_OPPONENT',
   REBUILD_AGGS_USER: 'REBUILD_AGGS_USER',
   REBUILD_AGGS_GROUP: 'REBUILD_AGGS_GROUP',
 } as const;
@@ -30,6 +31,7 @@ export const QUEUE_NAMES = {
   SYNC: 'sync-queue',
   ANALYSIS: 'analysis-queue',
   AGGREGATION: 'agg-queue',
+  OPPONENT: 'opponent-queue',
 } as const;
 
 export const SESSION_GAP_MINUTES = 25;

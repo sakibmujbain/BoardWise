@@ -111,28 +111,42 @@ function LeaderboardTable({ entries, highlights, onScout }: Pick<LeaderboardData
 
   return (
     <div className="space-y-3 sm:space-y-4">
+      <p className="flex items-center gap-1.5 text-[10px] sm:text-xs text-indigo-600/80 dark:text-indigo-400/80 font-medium">
+        <Target size={12} className="shrink-0" />
+        Click a player to open Target Practice
+      </p>
       {/* Highlights — compact on mobile */}
       {highlights?.mostImproved || highlights?.mostActive ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
           {highlights.mostImproved && (
-            <div className="flex items-center gap-2 sm:gap-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg sm:rounded-xl p-2 sm:p-3">
+            <button
+              type="button"
+              onClick={() => onScout(highlights.mostImproved!.username)}
+              className="flex items-center gap-2 sm:gap-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg sm:rounded-xl p-2 sm:p-3 text-left w-full hover:bg-green-100 dark:hover:bg-green-900/30 active:scale-[0.99] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-green-500/50"
+              title="Target Practice"
+            >
               <Trophy size={16} className="text-green-600 shrink-0 sm:w-5 sm:h-5" />
               <div className="min-w-0">
                 <p className="text-[10px] sm:text-xs text-green-600 dark:text-green-400 font-semibold uppercase tracking-wide">Most Improved</p>
                 <p className="font-bold text-sm sm:text-base text-green-800 dark:text-green-300 truncate">{highlights.mostImproved.username}</p>
                 <p className="text-[10px] sm:text-xs text-green-700 dark:text-green-400">+{highlights.mostImproved.ratingDelta} this week</p>
               </div>
-            </div>
+            </button>
           )}
           {highlights.mostActive && (
-            <div className="flex items-center gap-2 sm:gap-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg sm:rounded-xl p-2 sm:p-3">
+            <button
+              type="button"
+              onClick={() => onScout(highlights.mostActive!.username)}
+              className="flex items-center gap-2 sm:gap-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg sm:rounded-xl p-2 sm:p-3 text-left w-full hover:bg-indigo-100 dark:hover:bg-indigo-900/30 active:scale-[0.99] transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+              title="Target Practice"
+            >
               <Zap size={16} className="text-indigo-600 shrink-0 sm:w-5 sm:h-5" />
               <div className="min-w-0">
                 <p className="text-[10px] sm:text-xs text-indigo-600 dark:text-indigo-400 font-semibold uppercase tracking-wide">Most Active</p>
                 <p className="font-bold text-sm sm:text-base text-indigo-800 dark:text-indigo-300 truncate">{highlights.mostActive.username}</p>
                 <p className="text-[10px] sm:text-xs text-indigo-700 dark:text-indigo-400">{highlights.mostActive.gamesPlayed} games</p>
               </div>
-            </div>
+            </button>
           )}
         </div>
       ) : null}
@@ -153,7 +167,14 @@ function LeaderboardTable({ entries, highlights, onScout }: Pick<LeaderboardData
           </thead>
           <tbody>
             {(entries || []).map((e) => (
-              <tr key={e.memberId} className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50">
+              <tr
+                key={e.memberId}
+                role="button"
+                tabIndex={0}
+                onClick={() => onScout(e.username)}
+                onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onScout(e.username); } }}
+                className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-inset"
+              >
                 <td className="py-2 sm:py-2.5 text-gray-500 text-xs sm:text-sm font-medium">{rankIcon(e.rank)}</td>
                 <td className="py-2 sm:py-2.5">
                   <span className="font-semibold text-gray-900 dark:text-gray-100 truncate max-w-[80px] sm:max-w-none block">{e.username}</span>
@@ -178,11 +199,11 @@ function LeaderboardTable({ entries, highlights, onScout }: Pick<LeaderboardData
                   ) : <span className="text-gray-300">—</span>}
                 </td>
                 <td className="py-2 sm:py-2.5 text-right">{ratingBadge(e.ratingDelta)}</td>
-                <td className="py-2 sm:py-2.5 text-right">
+                <td className="py-2 sm:py-2.5 text-right" onClick={(ev) => ev.stopPropagation()}>
                   <button
                     onClick={() => onScout(e.username)}
                     className="inline-flex items-center justify-center p-1.5 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/30 rounded-md transition-colors"
-                    title="Scouting Report"
+                    title="Target Practice"
                   >
                     <Target size={14} className="sm:w-4 sm:h-4" />
                   </button>

@@ -4,6 +4,7 @@ import { createRedisConnection } from './redis';
 
 export const syncQueue = new Queue(QUEUE_NAMES.SYNC, { connection: createRedisConnection() });
 export const analysisQueue = new Queue(QUEUE_NAMES.ANALYSIS, { connection: createRedisConnection() });
+export const opponentQueue = new Queue(QUEUE_NAMES.OPPONENT, { connection: createRedisConnection() });
 export const aggQueue = new Queue(QUEUE_NAMES.AGGREGATION, { connection: createRedisConnection() });
 
 export interface SyncUserJobData {
@@ -28,4 +29,11 @@ export interface RebuildAggsUserJobData {
 export interface RebuildAggsGroupJobData {
   groupId: string;
   weekStart: string;
+}
+
+export interface AnalyzeOpponentJobData {
+  username: string;
+  platform: string;
+  requestedByUserId: string;
+  gameCount: number;
 }
