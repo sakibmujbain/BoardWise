@@ -20,12 +20,26 @@ export interface ReviewPosition {
   classification: string | null;
 }
 
+export type ChatArrow = { startSquare: string; endSquare: string; color: string };
+
 interface GameReviewBoardProps {
   positions: ReviewPosition[];
   playerColor: 'white' | 'black';
   openingName?: string | null;
   /** When true (e.g. full-screen mode), board and layout use larger dimensions */
   size?: 'normal' | 'large';
+  /** When set, board is controlled: ply and flip are owned by parent */
+  externalCurrentPly?: number;
+  onPlyChange?: (ply: number) => void;
+  /** Arrows from AI coach (e.g. cyan); merged with Stockfish arrows */
+  chatArrows?: ChatArrow[];
+  /** Squares to pulse-highlight from coach */
+  highlightSquares?: string[];
+  /** When set with onBoardOrientationChange, board orientation is controlled by parent */
+  externalBoardOrientation?: 'white' | 'black';
+  onBoardOrientationChange?: (orientation: 'white' | 'black') => void;
+  /** When provided, blunder/mistake badges show a "What if?" button that calls this with (ply, bestMoveSan) */
+  onWhatIf?: (ply: number, bestMoveSan: string) => void;
 }
 
 // ─── Classification config ────────────────────────────────────────────────────
@@ -112,14 +126,30 @@ function getMovesSan(positions: ReviewPosition[]): string[] {
   return sans;
 }
 
+function uciToSan(fen: string, uci: string): string | null {
+  if (!uci || uci.length < 4) return null;
+  try {
+    const chess = new Chess(fen);
+    const move = chess.move({
+      from: uci.slice(0, 2),
+      to: uci.slice(2, 4),
+      promotion: uci.length === 5 ? uci[4] : undefined,
+    });
+    return move?.san ?? null;
+  } catch {
+    return null;
+  }
+}
+
 interface MoveListProps {
   positions: ReviewPosition[];
   currentPly: number;
   onSelectPly: (ply: number) => void;
   moveListRef: React.RefObject<HTMLDivElement | null>;
+  onWhatIf?: (ply: number, bestMoveSan: string) => void;
 }
 
-function MoveList({ positions, currentPly, onSelectPly, moveListRef }: MoveListProps) {
+function MoveList({ positions, currentPly, onSelectPly, moveListRef, onWhatIf }: MoveListProps) {
   const sans = getMovesSan(positions);
   // Group into pairs: [white_idx, black_idx] per move number
   const movePairs: Array<[number, number | null]> = [];
@@ -151,46 +181,82 @@ function MoveList({ positions, currentPly, onSelectPly, moveListRef }: MoveListP
                 </td>
                 {/* White move */}
                 <td className="px-1 py-1 w-[45%]">
-                  <button
-                    onClick={() => onSelectPly(wi)}
-                    className={`w-full text-left px-2 py-0.5 rounded transition-colors flex items-center gap-1 ${
-                      currentPly === wi
-                        ? 'bg-indigo-600 text-white'
-                        : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200'
-                    }`}
-                  >
-                    <span>{sans[wi - 1]}</span>
-                    {wConf && (
-                      <span
-                        className="text-[10px] font-bold ml-auto shrink-0"
-                        style={{ color: currentPly === wi ? 'white' : wConf.color }}
-                      >
-                        {wConf.label}
-                      </span>
-                    )}
-                  </button>
-                </td>
-                {/* Black move */}
-                <td className="px-1 py-1 w-[45%]">
-                  {bi !== null ? (
+                  <div className="flex items-center gap-1 w-full min-w-0">
                     <button
-                      onClick={() => onSelectPly(bi)}
-                      className={`w-full text-left px-2 py-0.5 rounded transition-colors flex items-center gap-1 ${
-                        currentPly === bi
+                      type="button"
+                      onClick={() => onSelectPly(wi)}
+                      className={`flex-1 min-w-0 text-left px-2 py-0.5 rounded transition-colors flex items-center gap-1 ${
+                        currentPly === wi
                           ? 'bg-indigo-600 text-white'
                           : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200'
                       }`}
                     >
-                      <span>{sans[bi - 1]}</span>
-                      {bConf && (
+                      <span>{sans[wi - 1]}</span>
+                      {wConf && (
                         <span
                           className="text-[10px] font-bold ml-auto shrink-0"
-                          style={{ color: currentPly === bi ? 'white' : bConf.color }}
+                          style={{ color: currentPly === wi ? 'white' : wConf.color }}
                         >
-                          {bConf.label}
+                          {wConf.label}
                         </span>
                       )}
                     </button>
+                    {onWhatIf && (wConf?.badge === 'Blunder' || wConf?.badge === 'Mistake') && (() => {
+                      const prevPos = positions[wi - 1];
+                      const bestUci = prevPos?.bestMoveUci;
+                      const bestSan = bestUci && prevPos ? uciToSan(prevPos.fen, bestUci) : null;
+                      return bestSan ? (
+                        <button
+                          type="button"
+                          onClick={() => onWhatIf(wi, bestSan)}
+                          className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 hover:bg-amber-500/30"
+                          title={`What if I had played ${bestSan}?`}
+                        >
+                          What if?
+                        </button>
+                      ) : null;
+                    })()}
+                  </div>
+                </td>
+                {/* Black move */}
+                <td className="px-1 py-1 w-[45%]">
+                  {bi !== null ? (
+                    <div className="flex items-center gap-1 w-full min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => onSelectPly(bi)}
+                        className={`flex-1 min-w-0 text-left px-2 py-0.5 rounded transition-colors flex items-center gap-1 ${
+                          currentPly === bi
+                            ? 'bg-indigo-600 text-white'
+                            : 'hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-800 dark:text-gray-200'
+                        }`}
+                      >
+                        <span>{sans[bi - 1]}</span>
+                        {bConf && (
+                          <span
+                            className="text-[10px] font-bold ml-auto shrink-0"
+                            style={{ color: currentPly === bi ? 'white' : bConf.color }}
+                          >
+                            {bConf.label}
+                          </span>
+                        )}
+                      </button>
+                      {onWhatIf && (bConf?.badge === 'Blunder' || bConf?.badge === 'Mistake') && (() => {
+                        const prevPos = positions[bi - 1];
+                        const bestUci = prevPos?.bestMoveUci;
+                        const bestSan = bestUci && prevPos ? uciToSan(prevPos.fen, bestUci) : null;
+                        return bestSan ? (
+                          <button
+                            type="button"
+                            onClick={() => onWhatIf(bi, bestSan)}
+                            className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 hover:bg-amber-500/30"
+                            title={`What if I had played ${bestSan}?`}
+                          >
+                            What if?
+                          </button>
+                        ) : null;
+                      })()}
+                    </div>
                   ) : null}
                 </td>
               </tr>
@@ -204,11 +270,29 @@ function MoveList({ positions, currentPly, onSelectPly, moveListRef }: MoveListP
 
 // ─── Main component ───────────────────────────────────────────────────────────
 
-export function GameReviewBoard({ positions, playerColor, openingName, size = 'normal' }: GameReviewBoardProps) {
-  const [currentPly, setCurrentPly] = useState(0);
-  const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>(playerColor);
+export function GameReviewBoard({
+  positions,
+  playerColor,
+  openingName,
+  size = 'normal',
+  externalCurrentPly,
+  onPlyChange,
+  chatArrows = [],
+  highlightSquares = [],
+  externalBoardOrientation,
+  onBoardOrientationChange,
+  onWhatIf,
+}: GameReviewBoardProps) {
+  const [internalPly, setInternalPly] = useState(0);
+  const [internalOrientation, setInternalOrientation] = useState<'white' | 'black'>(playerColor);
+  const boardOrientation = externalBoardOrientation ?? internalOrientation;
+  const setBoardOrientation = onBoardOrientationChange ?? setInternalOrientation;
   const moveListRef = useRef<HTMLDivElement | null>(null);
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
+
+  const isControlled = externalCurrentPly !== undefined && onPlyChange !== undefined;
+  const currentPly = isControlled ? Math.max(0, Math.min(positions.length - 1, externalCurrentPly ?? 0)) : internalPly;
+  const setCurrentPly = isControlled ? onPlyChange! : setInternalPly;
 
   const boardWidth = size === 'large' ? 520 : 380;
   const blockHeight = size === 'large' ? 560 : 420;
@@ -218,16 +302,21 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
 
   const totalPlies = positions.length - 1;
 
-  // Build arrows for the current position
-  // Show "move I played" and "best move for that turn" (from previous position), not "next move for opponent"
+  // ─── Arrow flow ─────────────────────────────────────────────────────────────
+  // 1) Stockfish arrows: from analysis_positions we have per-ply bestMoveUci (best move from that
+  //    position) and movePlayed (move actually played to reach next position). We show:
+  //    - Green: best move from the previous position (what you should have played).
+  //    - Red/orange: move that was played (if it wasn’t the best). UCI is always from+to (e.g. b1b6 = b1→b6).
+  // 2) Coach arrows: AI can emit [[ARROW:from-to:color]]. We only draw them if they are legal
+  //    in the current board position to avoid nonsense (e.g. bishop moving one square).
+  // 3) Deduplicate by start-end so react-chessboard never gets duplicate keys.
+
   const arrows: Arrow[] = [];
   if (currentPly > 0) {
     const playedUci = pos.movePlayed;
     const prevPos = positions[currentPly - 1];
-    const bestForThatTurn = prevPos?.bestMoveUci; // best move from the position before this move
+    const bestForThatTurn = prevPos?.bestMoveUci;
     const isBest = playedUci && bestForThatTurn && playedUci === bestForThatTurn;
-
-    // 1) Best move for that turn (green) — what you should have played
     if (bestForThatTurn && bestForThatTurn.length >= 4) {
       arrows.push({
         startSquare: bestForThatTurn.slice(0, 2),
@@ -235,7 +324,6 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
         color: '#22c55e',
       });
     }
-    // 2) Move that was actually played (red/orange/yellow/gray if not best)
     if (playedUci && playedUci.length >= 4 && !isBest) {
       arrows.push({
         startSquare: playedUci.slice(0, 2),
@@ -247,7 +335,6 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
       });
     }
   }
-  // At start position (ply 0) show best move from here (first move)
   if (currentPly === 0 && pos.bestMoveUci && pos.bestMoveUci.length >= 4) {
     arrows.push({
       startSquare: pos.bestMoveUci.slice(0, 2),
@@ -256,7 +343,38 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
     });
   }
 
-  // Square highlight for last move
+  chatArrows.forEach((a) => {
+    const from = a.startSquare.toLowerCase();
+    const to = a.endSquare.toLowerCase();
+    if (from.length !== 2 || to.length !== 2 || from === to) return;
+    try {
+      const chessValidate = new Chess(pos.fen);
+      const move = chessValidate.move({
+        from,
+        to,
+        promotion: (from[1] === '7' || from[1] === '2') && (to[1] === '8' || to[1] === '1') ? 'q' : undefined,
+      });
+      if (!move) return;
+      arrows.push({
+        startSquare: from,
+        endSquare: to,
+        color: a.color || '#06b6d4',
+      });
+    } catch {
+      // Invalid move (e.g. d8→d8, or illegal for position): skip this coach arrow
+    }
+  });
+
+  const seen = new Set<string>();
+  const arrowsFinal: Arrow[] = [];
+  for (const a of arrows) {
+    const key = `${a.startSquare}-${a.endSquare}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    arrowsFinal.push(a);
+  }
+
+  // Square styles: last move highlight + coach highlightSquares
   const squareStyles: Record<string, React.CSSProperties> = {};
   if (currentPly > 0 && pos.movePlayed && pos.movePlayed.length >= 4) {
     const from = pos.movePlayed.slice(0, 2);
@@ -264,18 +382,21 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
     squareStyles[from] = { backgroundColor: 'rgba(99, 102, 241, 0.25)' };
     squareStyles[to]   = { backgroundColor: 'rgba(99, 102, 241, 0.45)' };
   }
+  highlightSquares.forEach((sq) => {
+    squareStyles[sq] = { ...squareStyles[sq], backgroundColor: 'rgba(6, 182, 212, 0.35)' };
+  });
 
   const classConf = pos.classification ? CLASS_CONFIG[pos.classification] : null;
 
   // Keyboard navigation
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft')  setCurrentPly((p) => Math.max(0, p - 1));
-      if (e.key === 'ArrowRight') setCurrentPly((p) => Math.min(totalPlies, p + 1));
+      if (e.key === 'ArrowLeft')  setCurrentPly(Math.max(0, currentPly - 1));
+      if (e.key === 'ArrowRight') setCurrentPly(Math.min(totalPlies, currentPly + 1));
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [totalPlies]);
+  }, [totalPlies, currentPly]);
 
   // Scroll active move into view
   useEffect(() => {
@@ -327,7 +448,7 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
                 options={{
                   position: pos.fen,
                   boardOrientation,
-                  arrows,
+                  arrows: arrowsFinal,
                   squareStyles,
                   allowDragging: false,
                   boardStyle: {
@@ -342,7 +463,7 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
               />
               {/* Flip button */}
               <button
-                onClick={() => setBoardOrientation((o) => (o === 'white' ? 'black' : 'white'))}
+                onClick={() => setBoardOrientation(boardOrientation === 'white' ? 'black' : 'white')}
                 className="absolute bottom-2 right-2 bg-white/80 dark:bg-gray-800/80 text-xs px-2 py-1 rounded shadow hover:bg-white dark:hover:bg-gray-700 transition-colors"
                 title="Flip board"
               >
@@ -402,17 +523,19 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
               {currentPly > 0 ? (() => {
                 const prevPos = positions[currentPly - 1];
                 const bestForTurn = prevPos?.bestMoveUci;
-                return bestForTurn ? (
+                if (!bestForTurn) return null;
+                const bestSan = prevPos ? uciToSan(prevPos.fen, bestForTurn) : null;
+                return (
                   <span>
                     Best (that turn): <strong className="text-green-600 dark:text-green-400 font-mono">
-                      {bestForTurn}
+                      {bestSan ?? bestForTurn}
                     </strong>
                   </span>
-                ) : null;
+                );
               })() : pos.bestMoveUci && currentPly < totalPlies ? (
                 <span>
                   Best: <strong className="text-green-600 dark:text-green-400 font-mono">
-                    {pos.bestMoveUci}
+                    {uciToSan(pos.fen, pos.bestMoveUci) ?? pos.bestMoveUci}
                   </strong>
                 </span>
               ) : null}
@@ -445,6 +568,7 @@ export function GameReviewBoard({ positions, playerColor, openingName, size = 'n
             currentPly={currentPly}
             onSelectPly={goTo}
             moveListRef={moveListRef}
+            onWhatIf={onWhatIf}
           />
 
           {/* Legend */}

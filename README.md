@@ -41,7 +41,7 @@ Install the following on your machine before anything else.
 | **Python** | v3.11 or higher | https://www.python.org or use [pyenv](https://github.com/pyenv/pyenv) |
 | **Stockfish** | v17 (v16 acceptable) | See [Stockfish install](#stockfish-install) below |
 
-> **Note:** You can run Phases 0–2 (dashboard + game sync) without Python or Stockfish. The analysis service is only needed for game recaps and engine evaluation features (Phase 3+).
+> **Note:** You can run Phases 0–2 (dashboard + game sync) without Python or Stockfish. The analysis service is only needed for game analysis and engine evaluation features (Phase 3+).
 
 ### Stockfish Install
 

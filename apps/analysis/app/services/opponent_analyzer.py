@@ -78,6 +78,8 @@ async def analyze_opponent(
     games_analyzed = 0
     all_evals_before: list[int] = []
     all_evals_after: list[int] = []
+    blunder_positions: list[dict[str, Any]] = []  # for Weakness Drill UI (camelCase keys for frontend)
+    MAX_BLUNDER_POSITIONS = 25
 
     for game_idx, (pgn_text, color_str) in enumerate(zip(pgns, player_colors)):
         if not pgn_text:
@@ -156,10 +158,20 @@ async def analyze_opponent(
 
                 pv = info_before.get("pv", [])
                 best_move_chess = pv[0] if pv else None
+                best_move_uci = best_move_chess.uci() if best_move_chess else move_uci
                 if best_move_chess:
                     pattern = describe_tactical_pattern(board, move, best_move_chess)
                     if pattern:
                         pattern_counter[pattern] = pattern_counter.get(pattern, 0) + 1
+                # Collect position for Weakness Drill (frontend expects camelCase)
+                if len(blunder_positions) < MAX_BLUNDER_POSITIONS:
+                    blunder_positions.append({
+                        "fen": board.fen(),
+                        "playedMoveUci": move_uci,
+                        "bestMoveUci": best_move_uci,
+                        "swingCp": int(swing),
+                        "moveNumber": move_num,
+                    })
 
         games_analyzed += 1
 
@@ -207,6 +219,7 @@ async def analyze_opponent(
         "blunderDistribution": blunder_distribution,
         "criticalMoveRange": critical_move_range,
         "topWeaknesses": top_weaknesses,
+        "blunderPositions": blunder_positions,
     }
 
 

@@ -7,14 +7,19 @@ import { QUEUE_NAMES, JOB_TYPES } from '@chess/shared';
 import { chesscomClient } from '@/lib/chesscom-client';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
+import { invalidateByPrefix } from '@/lib/cache';
 
 const DAILY_LIMIT = 5;
 const CACHE_HOURS = 24;
 const GAME_COUNT = 25;
 
-function getOpponentQueue() {
-  const redis = getRedis();
-  return new Queue(QUEUE_NAMES.OPPONENT, { connection: redis });
+// Singleton — avoid creating a new BullMQ connection on every request
+let _opponentQueue: Queue | null = null;
+function getOpponentQueue(): Queue {
+  if (!_opponentQueue) {
+    _opponentQueue = new Queue(QUEUE_NAMES.OPPONENT, { connection: getRedis() });
+  }
+  return _opponentQueue;
 }
 
 function dailyKey(userId: string) {
@@ -71,19 +76,14 @@ export async function POST(
           updated_at       = NOW()
   `);
 
+  // Bust any cached battle plans so they regenerate with fresh engine data once complete
+  await invalidateByPrefix(`opponent:battleplan:${uname}:`);
+
   const queue = getOpponentQueue();
   await queue.add(
     JOB_TYPES.ANALYZE_OPPONENT,
-    {
-      username: uname,
-      platform: 'chesscom',
-      requestedByUserId: userId,
-      gameCount: GAME_COUNT,
-    },
-    {
-      attempts: 2,
-      backoff: { type: 'exponential', delay: 5000 },
-    },
+    { username: uname, platform: 'chesscom', requestedByUserId: userId, gameCount: GAME_COUNT },
+    { attempts: 2, backoff: { type: 'exponential', delay: 5000 } },
   );
 
   const pipe = redis.pipeline();
@@ -92,12 +92,10 @@ export async function POST(
   pipe.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');
   await pipe.exec();
 
-  const remaining = DAILY_LIMIT - dailyCount - 1;
-
   return NextResponse.json({
     queued: true,
     username: uname,
-    remaining,
+    remaining: DAILY_LIMIT - dailyCount - 1,
     message: `Stockfish analysis queued for ${uname}. Poll status to check progress.`,
   });
 }

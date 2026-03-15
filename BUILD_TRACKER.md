@@ -15,7 +15,7 @@
 | 3     | Stockfish Analysis + Recap  | COMPLETED   | 5 / 5   | 100% |
 | 4     | Opening Doctor              | COMPLETED   | 4 / 4   | 100% |
 | 5     | Tilt & Time Coach           | COMPLETED   | 4 / 4   | 100% |
-| 6     | Groups + Weekly Recap       | COMPLETED   | 4 / 4   | 100% |
+| 6     | Groups                      | COMPLETED   | 4 / 4   | 100% |
 | 7     | Hardening & Production      | COMPLETED   | 4 / 4   | 100% |
 
 **Total: 34 / 34 modules complete**
@@ -124,7 +124,7 @@
 - [x] Pagination with page controls and total count
 - [x] `SyncButton` component with loading spinner and status feedback
 - [x] `GET /api/games?filters...` with full filter support (10 filter params + pagination)
-- [x] Dashboard layout with sidebar navigation (Overview, Games, Openings, Tilt, Recaps, Groups, Settings)
+- [x] Dashboard layout with sidebar navigation (Overview, Games, Openings, Tilt, Groups, Settings)
 
 ---
 
@@ -251,7 +251,7 @@
 
 ---
 
-## Phase 6 — Groups & Weekly Recap ✅
+## Phase 6 — Groups ✅
 
 ### Module 6.1: Groups CRUD ✅
 - [x] `GET /api/groups`, `POST /api/groups` — list + create groups
@@ -271,15 +271,6 @@
 - [x] Highlights: Most Improved (biggest +rating), Most Active (most games)
 - [x] Week navigator (← → prev/next week)
 - [x] "Not linked" badge for members not in our system
-
-### Module 6.4: Weekly Recap ✅
-- [x] `GET /api/recap/weekly?week=YYYY-MM-DD`
-- [x] Stats: games, W/D/L, win rate, rating change vs previous week
-- [x] By time control breakdown (bullet/blitz/rapid)
-- [x] Biggest Blunder of the week (from analysis_turning_points)
-- [x] Best Moment of the week (best move played)
-- [x] Auto-generated insight notes (tilt, improvement, opening)
-- [x] `/dashboard/recaps` page with week navigator
 
 ---
 

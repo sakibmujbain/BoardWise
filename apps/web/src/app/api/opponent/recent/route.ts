@@ -10,31 +10,34 @@ export async function GET() {
 
   const userId = session.user.id;
 
+  // Group only by opponent username to avoid duplicate rows from the LEFT JOIN.
+  // Use MAX(op.stockfish_status) so a 'completed' profile is preferred over NULL.
   const rows = await db.execute(sql`
     SELECT
-      opponent                                        AS username,
-      COUNT(*)                                        AS games_played,
-      SUM(CASE WHEN result = 'win'  THEN 1 ELSE 0 END) AS wins,
-      SUM(CASE WHEN result = 'loss' THEN 1 ELSE 0 END) AS losses,
-      MAX(end_time)                                   AS last_played,
-      op.stockfish_status
+      g.opponent                                           AS username,
+      COUNT(*)                                             AS games_played,
+      SUM(CASE WHEN g.result = 'win'  THEN 1 ELSE 0 END)  AS wins,
+      SUM(CASE WHEN g.result = 'loss' THEN 1 ELSE 0 END)  AS losses,
+      MAX(g.end_time)                                      AS last_played,
+      MAX(op.stockfish_status)                             AS stockfish_status
     FROM games g
     LEFT JOIN opponent_profiles op
-      ON op.platform = 'chesscom' AND lower(op.username) = lower(g.opponent)
+      ON op.platform = 'chesscom'
+     AND lower(op.username) = lower(g.opponent)
     WHERE g.user_id = ${userId}
-    GROUP BY g.opponent, op.stockfish_status
+    GROUP BY g.opponent
     ORDER BY games_played DESC
     LIMIT 20
   `);
 
   const opponents = (rows as unknown as Array<Record<string, unknown>>).map((r) => ({
-    username: r.username,
-    gamesPlayed: Number(r.games_played),
-    wins: Number(r.wins),
-    losses: Number(r.losses),
-    lastPlayed: r.last_played,
+    username: String(r.username ?? ''),
+    gamesPlayed: Number(r.games_played ?? 0),
+    wins: Number(r.wins ?? 0),
+    losses: Number(r.losses ?? 0),
+    lastPlayed: r.last_played ?? null,
     analyzed: r.stockfish_status === 'completed',
-    stockfishStatus: r.stockfish_status ?? 'none',
+    stockfishStatus: (r.stockfish_status as string) ?? 'none',
   }));
 
   return NextResponse.json({ opponents });

@@ -54,6 +54,9 @@ export default function OpponentPage() {
   const [queueing, setQueueing] = useState(false);
   const [queueMsg, setQueueMsg] = useState('');
   const [battlePlan, setBattlePlan] = useState<Record<string, unknown> | null>(null);
+  const [blunderPositions, setBlunderPositions] = useState<Array<{
+    fen: string; playedMoveUci: string; bestMoveUci: string; swingCp: number; moveNumber: number;
+  }>>([]);
 
   const load = useCallback(async () => {
     try {
@@ -106,7 +109,10 @@ export default function OpponentPage() {
     fetch(`/api/opponent/${encodeURIComponent(username)}/battle-plan`)
       .then((res) => res.json().then((d) => ({ ok: res.ok, data: d })))
       .then(({ ok, data }) => {
-        if (!cancelled && ok && data.battlePlan) setBattlePlan(data.battlePlan);
+        if (!cancelled && ok) {
+          if (data.battlePlan) setBattlePlan(data.battlePlan);
+          if (data.blunderPositions?.length) setBlunderPositions(data.blunderPositions);
+        }
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -381,7 +387,11 @@ export default function OpponentPage() {
             username={data.username}
             stockfishReady={stockfishDone}
             initialPlan={battlePlan}
-            onPlanGenerated={setBattlePlan}
+            initialBlunderPositions={blunderPositions}
+            onPlanGenerated={(plan, drillPositions) => {
+              setBattlePlan(plan);
+              if (drillPositions?.length) setBlunderPositions(drillPositions);
+            }}
           />
         )}
       </div>

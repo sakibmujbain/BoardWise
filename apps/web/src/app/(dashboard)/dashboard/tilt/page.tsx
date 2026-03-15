@@ -6,6 +6,7 @@ import { TiltCascade } from '@/components/dashboard/tilt-cascade';
 import { HourGrid } from '@/components/dashboard/hour-grid';
 import { DayRadial } from '@/components/dashboard/day-radial';
 import { SessionRow, type SessionRowData } from '@/components/dashboard/session-row';
+import { WeaknessDrill, type BlunderPosition } from '@/components/opponent/weakness-drill';
 
 // ─── Types (match API) ───────────────────────────────────────────────────────
 
@@ -152,6 +153,7 @@ export default function TiltCoachPage() {
   const [loading, setLoading] = useState(true);
   const [timeClass, setTimeClass] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [blunderPositions, setBlunderPositions] = useState<BlunderPosition[]>([]);
 
   useEffect(() => {
     setLoading(true);
@@ -166,6 +168,14 @@ export default function TiltCoachPage() {
         setError('Failed to load tilt data.');
         setLoading(false);
       });
+  }, [timeClass]);
+
+  useEffect(() => {
+    const url = timeClass ? `/api/tilt/blunder-drill?timeClass=${timeClass}` : '/api/tilt/blunder-drill';
+    fetch(url)
+      .then((r) => r.json())
+      .then((d) => setBlunderPositions(d.positions ?? []))
+      .catch(() => setBlunderPositions([]));
   }, [timeClass]);
 
   if (loading) {
@@ -618,6 +628,34 @@ export default function TiltCoachPage() {
               )}
             </div>
           </div>
+        </div>
+
+        {/* ── WEAKNESS DRILL (your blunders) ── */}
+        <div className="p-4 sm:p-5 min-w-0" style={glass()}>
+          <span style={labelStyle}>Weakness Drill</span>
+          <p
+            style={{
+              fontSize: 17,
+              fontWeight: 800,
+              margin: '0 0 6px',
+              fontFamily: 'Georgia, serif',
+              color: '#f0fdf4',
+            }}
+          >
+            Fix your own blunders
+          </p>
+          <p
+            style={{
+              fontSize: 11,
+              color: '#86efac',
+              opacity: 0.45,
+              margin: '0 0 16px',
+              fontFamily: 'system-ui',
+            }}
+          >
+            Positions from your analyzed games — play the best move on the board to prove you found it.
+          </p>
+          <WeaknessDrill positions={blunderPositions} sourceLabel="Your games" />
         </div>
       </div>
     </div>

@@ -4,8 +4,16 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import type { ReviewPosition } from '@/components/ui/game-review-board';
+import type { ReviewPosition, ChatArrow } from '@/components/ui/game-review-board';
+import { CoachChat, type CoachPersona } from '@/components/ui/coach-chat';
 import { resolveOpeningName } from '@/lib/eco-names';
+
+const AUTO_OPENER: Record<CoachPersona, string> = {
+  full: "Give me a coach's opening assessment of this game. Identify the 2-3 most important moments, navigate to the first one with [[GOTO:N]], and tell me what I should have done differently. Keep it to 4-5 sentences per moment. End with one clear takeaway lesson.",
+  tactical: "Focus on tactical moments. Identify 2-3 positions where a tactic was missed or miscalculated. Use [[GOTO:N]] to show each position and [[ARROW:from-to:cyan]] to show the correct idea. Keep it concise.",
+  opening: "Review the opening phase (moves 1-15). Point out any theory deviations and name the variations. Use [[GOTO:N]] to show key positions. Give one clear recommendation.",
+  positional: "Assess the positional aspects of this game — pawn structure, piece activity, and key squares. Use [[GOTO:N]] to show 2-3 critical moments. Avoid tactical lines; focus on the strategic picture.",
+};
 
 const GameReviewBoard = dynamic(
   () => import('@/components/ui/game-review-board').then((m) => m.GameReviewBoard),
@@ -203,8 +211,19 @@ export default function GameReviewPage() {
   const [analysisState, setAnalysisState] = useState<AnalysisState>('idle');
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [reviewExpanded, setReviewExpanded] = useState(false);
+  const [currentPly, setCurrentPly] = useState(0);
+  const [chatArrows, setChatArrows] = useState<ChatArrow[]>([]);
+  const [highlightSquares, setHighlightSquares] = useState<string[]>([]);
+  const [coachPersona, setCoachPersona] = useState<CoachPersona>('full');
+  const [coachVisible, setCoachVisible] = useState(true);
+  const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
+  const [whatIfQuestion, setWhatIfQuestion] = useState('');
 
   const hasTriggered = useRef(false);
+
+  useEffect(() => {
+    if (data?.playerColor) setBoardOrientation(data.playerColor);
+  }, [data?.gameId, data?.playerColor]);
 
   const fetchReview = useCallback(async (): Promise<ReviewData | null> => {
     const r = await fetch(`/api/games/${gameId}/review`);
@@ -272,6 +291,7 @@ export default function GameReviewPage() {
 
   const displayOpeningName = resolveOpeningName(data.eco, data.openingName);
 
+  const totalPlies = data.positions.length - 1;
   const reviewSection = isAnalyzed && data.positions.length > 0 && (
     <div className={reviewExpanded ? '' : 'bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5'}>
       <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
@@ -279,6 +299,16 @@ export default function GameReviewPage() {
           Move-by-Move Review
         </h2>
         <div className="flex items-center gap-2 flex-wrap">
+          {!reviewExpanded && (
+            <button
+              type="button"
+              onClick={() => setCoachVisible((v) => !v)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              title={coachVisible ? 'Hide AI Coach' : 'Show AI Coach'}
+            >
+              {coachVisible ? '💬 Hide Coach' : '💬 Show Coach'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setReviewExpanded((e) => !e)}
@@ -300,11 +330,61 @@ export default function GameReviewPage() {
           />
         </div>
       </div>
-          <GameReviewBoard
-            positions={data.positions}
-            playerColor={data.playerColor}
-            openingName={displayOpeningName}
-          />
+
+      {reviewExpanded ? (
+        <GameReviewBoard
+          positions={data.positions}
+          playerColor={data.playerColor}
+          openingName={displayOpeningName}
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-[55%_45%] gap-4 items-stretch min-h-[420px]">
+          <div className="min-w-0 flex flex-col">
+            <GameReviewBoard
+              positions={data.positions}
+              playerColor={data.playerColor}
+              openingName={displayOpeningName}
+              externalCurrentPly={currentPly}
+              onPlyChange={(ply) => {
+                setCurrentPly(ply);
+                setChatArrows([]);
+                setHighlightSquares([]);
+              }}
+              chatArrows={chatArrows}
+              highlightSquares={highlightSquares}
+              externalBoardOrientation={boardOrientation}
+              onBoardOrientationChange={setBoardOrientation}
+              onWhatIf={(ply, bestMoveSan) => {
+                setCurrentPly(ply);
+                setChatArrows([]);
+                setHighlightSquares([]);
+                setWhatIfQuestion(`What if I had played ${bestMoveSan} instead?`);
+              }}
+            />
+          </div>
+          <div className="min-h-[320px] lg:min-h-[420px] flex flex-col">
+            <CoachChat
+              key={coachPersona}
+              gameId={gameId}
+              autoOpenerPrompt={AUTO_OPENER[coachPersona]}
+              currentPly={currentPly}
+              persona={coachPersona}
+              onPersonaChange={setCoachPersona}
+              onGoto={(ply) => setCurrentPly(Math.max(0, Math.min(totalPlies, ply)))}
+              onArrow={(a) => setChatArrows((prev) => [...prev, { startSquare: a.from, endSquare: a.to, color: a.color || '#06b6d4' }])}
+              onHighlight={setHighlightSquares}
+              onFlip={() => setBoardOrientation((o) => (o === 'white' ? 'black' : 'white'))}
+              onStreamStart={() => {
+                setChatArrows([]);
+                setHighlightSquares([]);
+              }}
+              prefilledQuestion={whatIfQuestion}
+              onPrefilledConsumed={() => setWhatIfQuestion('')}
+              visible={coachVisible}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 
