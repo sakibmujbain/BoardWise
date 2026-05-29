@@ -1,33 +1,75 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+interface SyncProgress {
+  archivesProcessed: number;
+  archivesTotal: number;
+  gamesProcessed: number;
+}
 
 export function SyncButton({ onSyncComplete }: { onSyncComplete?: () => void }) {
-  const [syncing, setSyncing] = useState(false);
-  const [status,  setStatus]  = useState<'idle' | 'success' | 'error'>('idle');
-  const [msg,     setMsg]     = useState('');
+  const [syncing, setSyncing]     = useState(false);
+  const [status, setStatus]       = useState<'idle' | 'success' | 'error'>('idle');
+  const [msg, setMsg]             = useState('');
+  const [progress, setProgress]   = useState<SyncProgress | null>(null);
+  const pollRef                   = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function stopPolling() {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }
+
+  useEffect(() => () => stopPolling(), []);
+
+  function startPolling(jobId: string) {
+    stopPolling();
+    pollRef.current = setInterval(async () => {
+      try {
+        const res  = await fetch(`/api/sync/status?jobId=${encodeURIComponent(jobId)}`);
+        const data = await res.json() as { runs?: Array<{ status: string }>; progress?: SyncProgress | null };
+
+        if (data.progress) setProgress(data.progress);
+
+        const latestRun = data.runs?.[0];
+        if (latestRun?.status === 'completed') {
+          stopPolling();
+          setProgress(null);
+          setStatus('success');
+          setMsg('Sync complete');
+          setSyncing(false);
+          onSyncComplete?.();
+          setTimeout(() => { setStatus('idle'); setMsg(''); }, 4000);
+        } else if (latestRun?.status === 'failed') {
+          stopPolling();
+          setProgress(null);
+          setStatus('error');
+          setMsg('Sync failed — check worker logs');
+          setSyncing(false);
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }, 2000);
+  }
 
   async function handleSync() {
     setSyncing(true);
     setStatus('idle');
     setMsg('');
+    setProgress(null);
     try {
       const res  = await fetch('/api/sync/run', { method: 'POST' });
-      const data = await res.json();
+      const data = await res.json() as { jobId?: string; error?: string };
       if (!res.ok) {
-        setMsg(data.error || 'Sync failed');
+        setMsg(data.error ?? 'Sync failed');
         setStatus('error');
         setSyncing(false);
         return;
       }
-      setStatus('success');
-      setMsg('Queued — games will appear shortly');
-      setTimeout(() => {
-        setSyncing(false);
-        setStatus('idle');
-        setMsg('');
-        onSyncComplete?.();
-      }, 3000);
+      if (data.jobId) startPolling(data.jobId);
     } catch {
       setMsg('Failed to start sync');
       setStatus('error');
@@ -35,9 +77,15 @@ export function SyncButton({ onSyncComplete }: { onSyncComplete?: () => void }) 
     }
   }
 
+  const progressLabel = progress
+    ? progress.archivesTotal > 0
+      ? `Archive ${progress.archivesProcessed}/${progress.archivesTotal} · ${progress.gamesProcessed} games found`
+      : `${progress.gamesProcessed} games found…`
+    : 'Syncing…';
+
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-      {msg && (
+      {(msg || (syncing && progress)) && (
         <span style={{
           fontSize: 12,
           color: status === 'error' ? '#ef4444' : '#22c55e',
@@ -46,7 +94,7 @@ export function SyncButton({ onSyncComplete }: { onSyncComplete?: () => void }) 
           border: `1px solid ${status === 'error' ? 'rgba(239,68,68,0.25)' : 'rgba(34,197,94,0.25)'}`,
           padding: '5px 12px', borderRadius: 99,
         }}>
-          {status === 'success' ? '✓ ' : '✕ '}{msg}
+          {status === 'success' ? '✓ ' : status === 'error' ? '✕ ' : ''}{msg || progressLabel}
         </span>
       )}
 
@@ -89,7 +137,7 @@ export function SyncButton({ onSyncComplete }: { onSyncComplete?: () => void }) 
         }}>
           {syncing ? '↻' : '⟳'}
         </span>
-        {syncing ? 'Syncing…' : 'Sync Games'}
+        {syncing ? progressLabel : 'Sync Games'}
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </button>
     </div>

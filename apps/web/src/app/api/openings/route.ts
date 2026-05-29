@@ -20,6 +20,9 @@ export async function GET(req: NextRequest) {
 
   const cacheKey = `openings:${userId}:${color ?? 'all'}:${timeClass ?? 'all'}:${minGames}`;
   const result = await getCached(cacheKey, 3600, async () => {
+  // Exponential decay weight: half-life = 90 days.
+  // A game played today has weight 1.0; one played 90 days ago ≈ 0.37; 180 days ago ≈ 0.13.
+  const HALF_LIFE_SECONDS = 90 * 86400;
   // Opening stats aggregation
   const rows = await db.execute(sql`
     SELECT
@@ -37,7 +40,24 @@ export async function GET(req: NextRequest) {
       ROUND(AVG(g.opponent_rating))::int                     AS avg_opponent_rating,
       ROUND(AVG(g.player_rating))::int                       AS avg_player_rating,
       MIN(g.end_time)                                        AS first_played,
-      MAX(g.end_time)                                        AS last_played
+      MAX(g.end_time)                                        AS last_played,
+      -- Recency score: sum of decay weights (higher = played more recently)
+      ROUND(
+        CAST(SUM(EXP(-EXTRACT(EPOCH FROM (NOW() - g.end_time)) / ${HALF_LIFE_SECONDS})) AS numeric),
+        2
+      )                                                      AS recency_score,
+      -- Win rate weighted by recency (recent wins count more)
+      ROUND(
+        CAST(
+          100.0 * SUM(
+            CASE WHEN g.result = 'win'
+              THEN EXP(-EXTRACT(EPOCH FROM (NOW() - g.end_time)) / ${HALF_LIFE_SECONDS})
+              ELSE 0
+            END
+          ) / NULLIF(SUM(EXP(-EXTRACT(EPOCH FROM (NOW() - g.end_time)) / ${HALF_LIFE_SECONDS})), 0)
+        AS numeric),
+        1
+      )                                                      AS weighted_win_rate
     FROM games g
     WHERE g.user_id      = ${userId}
       AND g.eco          IS NOT NULL

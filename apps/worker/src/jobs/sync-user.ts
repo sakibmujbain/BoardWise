@@ -133,9 +133,15 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
 
     let totalFetched = 0;
     let totalNew = 0;
+    const archivesTotal = archivesToFetch.length;
 
-    for (const archiveUrl of archivesToFetch) {
-      await job.updateProgress(Math.round((totalFetched / Math.max(archivesToFetch.length, 1)) * 100));
+    for (let archiveIdx = 0; archiveIdx < archivesToFetch.length; archiveIdx++) {
+      const archiveUrl = archivesToFetch[archiveIdx]!;
+      await job.updateProgress({
+        archivesProcessed: archiveIdx,
+        archivesTotal,
+        gamesProcessed: totalFetched,
+      });
 
       const monthData = await chesscomClient.getMonthlyGames(archiveUrl);
       totalFetched += monthData.games.length;
@@ -161,6 +167,8 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
         }
       }
     }
+
+    await job.updateProgress({ archivesProcessed: archivesTotal, archivesTotal, gamesProcessed: totalFetched });
 
     await db
       .update(chessAccounts)

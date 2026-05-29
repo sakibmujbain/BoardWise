@@ -17,6 +17,8 @@ interface OpeningStat {
   avg_player_rating: number;
   first_played: string;
   last_played: string;
+  recency_score: number;
+  weighted_win_rate: number;
 }
 
 interface LeakStat {
@@ -109,8 +111,15 @@ function OpeningRow({ op, leak }: { op: OpeningStat; leak?: LeakStat }) {
           {/* Stats grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
             <div className="bg-secondary/50 rounded-lg p-3">
-              <p className="text-xs text-muted-foreground">Win rate</p>
+              <p className="text-xs text-muted-foreground">Win rate (all-time)</p>
               <p className={`text-xl font-bold ${winRateColor}`}>{op.win_rate}%</p>
+            </div>
+            <div className="bg-secondary/50 rounded-lg p-3">
+              <p className="text-xs text-muted-foreground">Win rate (recent)</p>
+              <p className={`text-xl font-bold ${
+                op.weighted_win_rate >= 55 ? 'text-green-600' :
+                op.weighted_win_rate >= 45 ? 'text-yellow-600' : 'text-red-500'
+              }`}>{op.weighted_win_rate}%</p>
             </div>
             <div className="bg-secondary/50 rounded-lg p-3">
               <p className="text-xs text-muted-foreground">Games</p>
@@ -119,10 +128,6 @@ function OpeningRow({ op, leak }: { op: OpeningStat; leak?: LeakStat }) {
             <div className="bg-secondary/50 rounded-lg p-3">
               <p className="text-xs text-muted-foreground">Avg opp. rating</p>
               <p className="text-xl font-bold text-foreground">{op.avg_opponent_rating ?? '—'}</p>
-            </div>
-            <div className="bg-secondary/50 rounded-lg p-3">
-              <p className="text-xs text-muted-foreground">Your avg rating</p>
-              <p className="text-xl font-bold text-foreground">{op.avg_player_rating ?? '—'}</p>
             </div>
           </div>
 
@@ -228,7 +233,7 @@ export default function OpeningsPage() {
   const [data, setData] = useState<OpeningsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [colorFilter, setColorFilter] = useState<'all' | 'white' | 'black'>('all');
-  const [sortBy, setSortBy] = useState<'games' | 'win_rate' | 'losses'>('games');
+  const [sortBy, setSortBy] = useState<'games' | 'win_rate' | 'losses' | 'recency'>('games');
 
   useEffect(() => {
     const color = colorFilter === 'all' ? '' : `&color=${colorFilter}`;
@@ -246,6 +251,7 @@ export default function OpeningsPage() {
   const sorted = [...openings].sort((a, b) => {
     if (sortBy === 'games') return b.games - a.games;
     if (sortBy === 'win_rate') return b.win_rate - a.win_rate;
+    if (sortBy === 'recency') return b.recency_score - a.recency_score;
     return b.losses - a.losses;
   });
 
@@ -319,6 +325,7 @@ export default function OpeningsPage() {
           <option value="games">Sort: Most played</option>
           <option value="win_rate">Sort: Best win rate</option>
           <option value="losses">Sort: Most losses</option>
+          <option value="recency">Sort: Most recent</option>
         </select>
         {leakCount > 0 && (
           <span className="text-xs text-red-600 dark:text-red-400 font-medium">
