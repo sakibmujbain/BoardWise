@@ -21,10 +21,14 @@ export async function POST(
     return NextResponse.json({ error: 'Group not found' }, { status: 404 });
   }
 
+  const VALID_PLATFORMS = ['chesscom'] as const;
   const body = await req.json().catch(() => ({})) as { username?: string; platform?: string };
   const username = (body.username ?? '').trim().toLowerCase();
   const platform = (body.platform ?? 'chesscom').trim();
   if (!username) return NextResponse.json({ error: 'Username is required.' }, { status: 422 });
+  if (!(VALID_PLATFORMS as readonly string[]).includes(platform)) {
+    return NextResponse.json({ error: `Invalid platform. Allowed: ${VALID_PLATFORMS.join(', ')}` }, { status: 422 });
+  }
 
   // Check duplicate
   const existing = await db.execute(sql`

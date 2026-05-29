@@ -39,7 +39,13 @@ const analysisWorker = new Worker(
         console.warn(`[worker] Unknown analysis job: ${job.name}`);
     }
   },
-  { connection: createRedisConnection(), concurrency: 1 },
+  {
+    connection: createRedisConnection(),
+    concurrency: 1,
+    // Analysis can take up to 210s — lock must outlast the job or another worker
+    // will pick it up mid-run and execute it twice. 300s gives a comfortable margin.
+    lockDuration: 300_000,
+  },
 );
 
 const opponentWorker = new Worker(

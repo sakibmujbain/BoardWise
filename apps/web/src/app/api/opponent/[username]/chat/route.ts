@@ -18,9 +18,9 @@ function buildCoachSystemPrompt(
     `If asked for opening lines, always give move sequences in SAN notation.`,
     '',
     `=== OPPONENT PROFILE: ${opponentUsername} ===`,
-    `Win rate: ${statSummary.winRate}% over ${statSummary.totalGames} games`,
-    `Rating: ${statSummary.currentRating ?? 'unknown'} (${(statSummary.ratingDelta as number) > 0 ? '+' : ''}${statSummary.ratingDelta} trend)`,
-    `Time-pressure losses: ${statSummary.timeoutLossRate}% of their losses`,
+    `Win rate: ${statSummary.winRate ?? 'N/A'}% over ${statSummary.totalGames ?? 'unknown'} games`,
+    `Rating: ${statSummary.currentRating ?? 'unknown'} (${(statSummary.ratingDelta as number) > 0 ? '+' : ''}${statSummary.ratingDelta ?? 0} trend)`,
+    `Time-pressure losses: ${statSummary.timeoutLossRate ?? 'N/A'}% of their losses`,
   ];
 
   const weakOpenings = statSummary.weakOpenings as Array<{ name: string; winRate: number; total: number }> | undefined;

@@ -42,10 +42,15 @@ export async function POST(
   if (!player) return NextResponse.json({ error: 'Player not found on Chess.com' }, { status: 404 });
 
   const redis = getRedis();
-  const dailyCountRaw = await redis.get(dailyKey(userId));
-  const dailyCount = parseInt(dailyCountRaw ?? '0', 10);
 
-  if (dailyCount >= DAILY_LIMIT) {
+  // INCR atomically first to avoid race condition — two simultaneous requests
+  // both reading the same count would both pass the check then both increment.
+  const dKey = dailyKey(userId);
+  const newCount = await redis.incr(dKey);
+  if (newCount === 1) await redis.expire(dKey, 60 * 60 * 26);
+
+  if (newCount > DAILY_LIMIT) {
+    await redis.decr(dKey); // undo the increment
     return NextResponse.json(
       {
         error: `Daily limit reached. You can run ${DAILY_LIMIT} opponent analyses per day.`,
@@ -64,6 +69,21 @@ export async function POST(
         cooldown: true,
       },
       { status: 429 },
+    );
+  }
+
+  // Reject if an analysis is already in-flight for this opponent
+  const inFlight = await db.execute(sql`
+    SELECT stockfish_status FROM opponent_profiles
+    WHERE platform = 'chesscom' AND lower(username) = ${uname}
+      AND stockfish_status IN ('queued', 'running')
+    LIMIT 1
+  `);
+  if ((inFlight as unknown[]).length) {
+    await redis.decr(dKey); // undo the earlier increment
+    return NextResponse.json(
+      { error: `Analysis for ${uname} is already in progress. Poll status to check.`, cooldown: true },
+      { status: 409 },
     );
   }
 
@@ -86,16 +106,12 @@ export async function POST(
     { attempts: 2, backoff: { type: 'exponential', delay: 5000 } },
   );
 
-  const pipe = redis.pipeline();
-  pipe.incr(dailyKey(userId));
-  pipe.expire(dailyKey(userId), 60 * 60 * 26);
-  pipe.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');
-  await pipe.exec();
+  await redis.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');
 
   return NextResponse.json({
     queued: true,
     username: uname,
-    remaining: DAILY_LIMIT - dailyCount - 1,
+    remaining: Math.max(0, DAILY_LIMIT - newCount),
     message: `Stockfish analysis queued for ${uname}. Poll status to check progress.`,
   });
 }

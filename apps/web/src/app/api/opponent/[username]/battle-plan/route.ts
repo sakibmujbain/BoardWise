@@ -44,7 +44,7 @@ function parseBattlePlanJson(raw: string): Record<string, unknown> {
     } catch { /* continue */ }
   }
 
-  console.error('[battle-plan] Parse failed. Response length:', raw.length, 'last 150 chars:', raw.slice(-150));
+  console.error('[battle-plan] Parse failed. Response length:', raw.length);
   throw new Error('Battle plan response was incomplete. Please try again.');
 }
 

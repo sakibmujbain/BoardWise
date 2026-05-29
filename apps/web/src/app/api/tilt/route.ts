@@ -309,8 +309,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  const VALID_TIME_CLASSES = ['bullet', 'blitz', 'rapid', 'daily'] as const;
   const { searchParams } = new URL(req.url);
-  const timeClass = searchParams.get('timeClass') ?? null;
+  const timeClassParam = searchParams.get('timeClass');
+  if (timeClassParam && !(VALID_TIME_CLASSES as readonly string[]).includes(timeClassParam)) {
+    return NextResponse.json({ error: `Invalid timeClass. Allowed: ${VALID_TIME_CLASSES.join(', ')}` }, { status: 400 });
+  }
+  const timeClass = timeClassParam ?? null;
   const userId = session.user.id;
 
   const cacheKey = `tilt:${userId}:${timeClass ?? 'all'}`;

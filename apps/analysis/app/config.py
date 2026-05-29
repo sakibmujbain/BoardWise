@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     position_timeout_sec: int = 8
     game_timeout_sec: int = 180
 
+    frontend_url: str = "http://localhost:3000"
+
     model_config = {"env_prefix": "ANALYSIS_", "env_file": ".env"}
 
     def get_stockfish_path(self) -> str:

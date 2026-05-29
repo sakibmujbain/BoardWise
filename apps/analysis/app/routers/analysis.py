@@ -32,12 +32,15 @@ async def analyze_game_endpoint(
     """Analyze a single game synchronously. For production use BullMQ worker instead."""
     game = await _get_game(game_id, db)
 
-    # Ensure analysis_job row exists
+    # Ensure analysis_job row exists and is reset to queued.
+    # ON CONFLICT DO NOTHING would leave a completed/failed row intact, causing
+    # the subsequent UPDATE (WHERE status='queued') in analyze_game to match nothing.
     await db.execute(
         text("""
             INSERT INTO analysis_jobs (id, game_id, mode, status)
             VALUES (gen_random_uuid(), :gid, :mode, 'queued')
-            ON CONFLICT DO NOTHING
+            ON CONFLICT (game_id, mode) DO UPDATE
+              SET status = 'queued', error = NULL, finished_at = NULL
         """),
         {"gid": game_id, "mode": request.mode.value},
     )
@@ -126,7 +129,8 @@ async def backfill_user(
                             text("""
                                 INSERT INTO analysis_jobs (id, game_id, mode, status)
                                 VALUES (gen_random_uuid(), :gid, :mode, 'queued')
-                                ON CONFLICT DO NOTHING
+                                ON CONFLICT (game_id, mode) DO UPDATE
+                                  SET status = 'queued', error = NULL, finished_at = NULL
                             """),
                             {"gid": gid, "mode": mode.value},
                         )

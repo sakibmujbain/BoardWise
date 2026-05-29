@@ -54,16 +54,13 @@ export async function POST(
         { status: 429 }
       );
     }
-    // Pass remaining in header for UI
-    const res = await callAnalysisService(id, true);
-    res.headers.set('X-Deep-Remaining', String(remaining));
-    return res;
+    return callAnalysisService(id, true, remaining);
   }
 
   return callAnalysisService(id, false);
 }
 
-async function callAnalysisService(gameId: string, deep: boolean): Promise<NextResponse> {
+async function callAnalysisService(gameId: string, deep: boolean, deepRemaining?: number): Promise<NextResponse> {
   try {
     const url = `${ANALYSIS_SERVICE_URL}/analyze/review/${gameId}${deep ? '?deep=true' : ''}`;
     const res = await fetch(url, {
@@ -78,7 +75,9 @@ async function callAnalysisService(gameId: string, deep: boolean): Promise<NextR
       );
     }
     const result = await res.json() as Record<string, unknown>;
-    return NextResponse.json({ ...result, deep });
+    const headers: Record<string, string> = {};
+    if (deepRemaining !== undefined) headers['X-Deep-Remaining'] = String(deepRemaining);
+    return NextResponse.json({ ...result, deep }, { headers });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: 'Analysis service unreachable', detail: message }, { status: 503 });
