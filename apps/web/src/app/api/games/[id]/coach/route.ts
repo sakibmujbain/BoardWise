@@ -186,9 +186,11 @@ export async function POST(
     currentPly?: number;
   };
   const messages = body.messages ?? [];
-  const persona: Persona = ['tactical', 'opening', 'positional', 'full'].includes(body.persona)
-    ? body.persona
-    : 'full';
+  const VALID_PERSONAS: readonly Persona[] = ['tactical', 'opening', 'positional', 'full'];
+  const persona: Persona =
+    (typeof body.persona === 'string' && (VALID_PERSONAS as readonly string[]).includes(body.persona))
+      ? (body.persona as Persona)
+      : 'full';
 
   const gameRows = await db.execute(sql`
     SELECT g.id, g.color, g.result, g.opponent, g.player_rating, g.opponent_rating,

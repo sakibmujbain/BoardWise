@@ -163,15 +163,28 @@ async def analyze_opponent(
                     pattern = describe_tactical_pattern(board, move, best_move_chess)
                     if pattern:
                         pattern_counter[pattern] = pattern_counter.get(pattern, 0) + 1
-                # Collect position for Weakness Drill (frontend expects camelCase)
+                # Collect position for Weakness Drill (frontend expects camelCase).
+                # Include "Punish" mode: position after their blunder + our best reply, so you train
+                # finding the refutation (how to take advantage) instead of only what they missed.
                 if len(blunder_positions) < MAX_BLUNDER_POSITIONS:
-                    blunder_positions.append({
+                    entry: dict[str, Any] = {
                         "fen": board.fen(),
                         "playedMoveUci": move_uci,
                         "bestMoveUci": best_move_uci,
                         "swingCp": int(swing),
                         "moveNumber": move_num,
-                    })
+                    }
+                    # After their blunder it's our turn; get our best reply for "Punish the blunder" drill.
+                    info_reply = await engine_manager.analyze_position(
+                        board_after, mode="fast", timeout=settings.position_timeout_sec
+                    )
+                    if info_reply and info_reply.get("pv"):
+                        pv_reply = info_reply["pv"]
+                        if pv_reply:
+                            best_reply = pv_reply[0]
+                            entry["fenAfterBlunder"] = board_after.fen()
+                            entry["bestReplyUci"] = best_reply.uci()
+                    blunder_positions.append(entry)
 
         games_analyzed += 1
 

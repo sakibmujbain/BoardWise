@@ -52,7 +52,7 @@ export const chessAccounts = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex('chess_accounts_platform_username_idx').on(table.platform, table.username),
+    uniqueIndex('chess_accounts_user_id_platform_idx').on(table.userId, table.platform),
     index('chess_accounts_user_id_idx').on(table.userId),
   ],
 );

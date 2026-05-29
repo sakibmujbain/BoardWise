@@ -123,7 +123,7 @@ export function GamesTable({ games, total, page, totalPages }: GamesTableProps) 
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Opening</th>
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Moves</th>
               <th className="px-4 py-3 text-left font-medium text-muted-foreground">Result</th>
-              <th className="px-4 py-3 text-left font-medium text-muted-foreground">Recap</th>
+              <th className="px-4 py-3 text-left font-medium text-muted-foreground">Review</th>
             </tr>
           </thead>
           <tbody>

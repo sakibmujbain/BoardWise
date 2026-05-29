@@ -16,6 +16,10 @@ export interface BlunderPosition {
   bestMoveUci: string;
   swingCp: number;
   moveNumber: number;
+  /** When set (opponent drill): position after their blunder — your turn to punish */
+  fenAfterBlunder?: string;
+  /** When set: the best move you can play to punish the blunder */
+  bestReplyUci?: string;
 }
 
 interface Props {
@@ -61,11 +65,14 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
 
   const pos = positions[drillIndex];
+  const punishMode = Boolean(pos?.fenAfterBlunder && pos?.bestReplyUci);
+  const displayFen = punishMode && pos?.fenAfterBlunder ? pos.fenAfterBlunder : pos?.fen ?? '';
+  const expectedUci = punishMode && pos?.bestReplyUci ? pos.bestReplyUci : pos?.bestMoveUci ?? '';
 
   const tryMove = useCallback(
     (from: string, to: string, promotion?: string): boolean => {
-      if (revealed || !pos) return false;
-      const chess = new Chess(pos.fen);
+      if (revealed || !pos || !displayFen) return false;
+      const chess = new Chess(displayFen);
       let attempted: { from: string; to: string; promotion?: string } | null = null;
       try {
         attempted = chess.move({ from, to, promotion: promotion ?? undefined }) ?? null;
@@ -78,7 +85,7 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
         return false;
       }
       const playedUci = attempted.from + attempted.to + (attempted.promotion ?? '');
-      const expected = normalizeUci(pos.bestMoveUci);
+      const expected = normalizeUci(expectedUci);
       const playedNorm = normalizeUci(playedUci);
       const correct = playedNorm === expected || (playedNorm.length === 4 && expected.length === 5 && expected[4] === 'q' && playedNorm === expected.slice(0, 4));
       if (correct) {
@@ -90,7 +97,7 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
       setWrongMove('wrong');
       return false;
     },
-    [revealed, pos],
+    [revealed, pos, displayFen, expectedUci],
   );
 
   const handlePieceDrop = useCallback(
@@ -107,15 +114,15 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
   );
 
   const validTargets = useMemo(() => {
-    if (!pos || revealed || !selectedSquare) return new Set<string>();
+    if (!pos || revealed || !selectedSquare || !displayFen) return new Set<string>();
     try {
-      const chess = new Chess(pos.fen);
+      const chess = new Chess(displayFen);
       const moves = chess.moves({ square: selectedSquare, verbose: true });
       return new Set(moves.map((m) => m.to));
     } catch {
       return new Set<string>();
     }
-  }, [pos, revealed, selectedSquare]);
+  }, [pos, revealed, selectedSquare, displayFen]);
 
   const squareStyles = useMemo(() => {
     const styles: Record<string, React.CSSProperties> = {};
@@ -186,8 +193,8 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
 
   const handleSquareClick = useCallback(
     (square: string) => {
-      if (revealed || !pos) return;
-      const chess = new Chess(pos.fen);
+      if (revealed || !pos || !displayFen) return;
+      const chess = new Chess(displayFen);
       const piece = chess.get(square);
       if (!selectedSquare) {
         if (piece && piece.color === chess.turn()) {
@@ -211,7 +218,7 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
         }
       }
     },
-    [pos, revealed, selectedSquare, validTargets, tryMove],
+    [pos, revealed, selectedSquare, validTargets, tryMove, displayFen],
   );
 
   const onSquareClick = useCallback(
@@ -239,7 +246,7 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
           No drill positions yet
         </div>
         <p style={{ fontSize: 13, color: '#86efac', opacity: 0.5 }}>
-          Run Stockfish analysis on {sourceLabel} to unlock position drills from actual blunders.
+          Run Stockfish analysis on {sourceLabel} to unlock drills. Opponent prep: practice punishing their blunders; your games: practice the move you should have played.
         </p>
       </div>
     );
@@ -247,20 +254,21 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
 
   if (!pos) return null;
 
-  const bestSan = uciToSan(pos.fen, pos.bestMoveUci);
-  const playedSan = uciToSan(pos.fen, pos.playedMoveUci);
+  const bestSan = uciToSan(displayFen, expectedUci);
+  const playedSan = punishMode ? uciToSan(pos.fen, pos.playedMoveUci) : uciToSan(pos.fen, pos.playedMoveUci);
 
   // Determine orientation: whose turn is it?
-  const fenTurn = pos.fen.split(' ')[1];
+  const fenTurn = displayFen.split(' ')[1];
   const currentOrientation = fenTurn === 'b' ? 'black' : orientation;
 
   const arrows: Array<{ startSquare: string; endSquare: string; color: string }> = [];
   if (revealed) {
-    const best = uciToSquares(pos.bestMoveUci);
-    const played = uciToSquares(pos.playedMoveUci);
+    const best = uciToSquares(expectedUci);
     if (best) arrows.push({ startSquare: best[0], endSquare: best[1], color: '#22c55e' });
-    if (played && pos.playedMoveUci !== pos.bestMoveUci)
-      arrows.push({ startSquare: played[0], endSquare: played[1], color: '#ef4444' });
+    if (!punishMode && pos.playedMoveUci !== pos.bestMoveUci) {
+      const played = uciToSquares(pos.playedMoveUci);
+      if (played) arrows.push({ startSquare: played[0], endSquare: played[1], color: '#ef4444' });
+    }
   }
 
   function next() {
@@ -303,7 +311,8 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
               Weakness Drill
             </div>
             <div style={{ fontSize: 12, color: '#86efac', opacity: 0.6 }}>
-              {positions.length} positions from {sourceLabel} — play the best move on the board
+              {positions.length} positions from {sourceLabel}
+              {punishMode ? ' — they blundered; find your best reply' : ' — play the best move on the board'}
             </div>
           </div>
         </div>
@@ -323,7 +332,7 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <Chessboard
             options={{
-              position: pos.fen,
+              position: displayFen,
               boardOrientation: currentOrientation,
               arrows,
               squareStyles,
@@ -376,11 +385,14 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
               Move {pos.moveNumber} · {evalToDescription(pos.swingCp)}
             </div>
             <div style={{ fontSize: 14, fontWeight: 700, color: '#f0fdf4', marginBottom: 8 }}>
-              What would you play here?
+              {punishMode ? 'They just blundered. Your move — punish it.' : 'What would you play here?'}
             </div>
             <div style={{ fontSize: 12, color: '#86efac', opacity: 0.65, lineHeight: 1.6 }}>
-              A <strong style={{ color: '#ef4444' }}>{pos.swingCp}cp</strong> blunder was played here.
-              Play the best move on the board.
+              {punishMode ? (
+                <>They played a <strong style={{ color: '#ef4444' }}>{pos.swingCp}cp</strong> blunder. Find the best move to take advantage.</>
+              ) : (
+                <>A <strong style={{ color: '#ef4444' }}>{pos.swingCp}cp</strong> blunder was played here. Play the best move on the board.</>
+              )}
             </div>
           </div>
 
@@ -415,30 +427,30 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
                 background: 'rgba(34,197,94,0.09)', border: '1px solid rgba(34,197,94,0.25)',
               }}>
                 <div style={{ fontSize: 11, fontWeight: 700, color: '#22c55e', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
-                  Best move
+                  {punishMode ? 'Your refutation' : 'Best move'}
                 </div>
                 <div style={{ fontSize: 22, fontWeight: 900, fontFamily: 'monospace', color: '#f0fdf4' }}>
-                  {bestSan ?? pos.bestMoveUci}
+                  {bestSan ?? expectedUci}
                 </div>
                 <div style={{ fontSize: 11, color: '#86efac', opacity: 0.6, marginTop: 2 }}>
-                  Would have saved {pos.swingCp}cp
+                  {punishMode ? 'This is how you punish that blunder.' : `Would have saved ${pos.swingCp}cp`}
                 </div>
               </div>
 
-              {/* What they played */}
-              {pos.playedMoveUci !== pos.bestMoveUci && (
+              {/* What they played (opponent blunder) */}
+              {(punishMode || pos.playedMoveUci !== pos.bestMoveUci) && (
                 <div style={{
                   padding: '12px 14px', borderRadius: 10,
                   background: 'rgba(239,68,68,0.07)', border: '1px solid rgba(239,68,68,0.2)',
                 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>
-                    Played in game
+                    {punishMode ? 'Their blunder' : 'Played in game'}
                   </div>
                   <div style={{ fontSize: 18, fontWeight: 700, fontFamily: 'monospace', color: '#fca5a5' }}>
                     {playedSan ?? pos.playedMoveUci}
                   </div>
                   <div style={{ fontSize: 11, color: '#86efac', opacity: 0.6, marginTop: 2 }}>
-                    Lost {pos.swingCp}cp — this is their blind spot
+                    Lost {pos.swingCp}cp — their blind spot
                   </div>
                 </div>
               )}

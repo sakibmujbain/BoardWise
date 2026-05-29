@@ -147,7 +147,7 @@ export function CoachChat({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             messages: requestMessages,
-            persona,
+            persona: persona ?? 'full',
             currentPly,
           }),
           signal: abortRef.current.signal,
@@ -376,13 +376,23 @@ export function CoachChat({
             className="flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
             disabled={loading}
           />
-          <button
-            type="submit"
-            disabled={loading || !input.trim()}
-            className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none"
-          >
-            {loading ? '…' : 'Send'}
-          </button>
+          {loading ? (
+            <button
+              type="button"
+              onClick={() => abortRef.current?.abort()}
+              className="px-4 py-2 rounded-lg bg-destructive text-destructive-foreground text-sm font-medium hover:bg-destructive/90 transition-colors"
+            >
+              Stop
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!input.trim()}
+              className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:pointer-events-none"
+            >
+              Send
+            </button>
+          )}
         </div>
       </form>
     </div>

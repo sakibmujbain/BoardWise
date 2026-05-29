@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     INNER JOIN games g ON g.id = atp.game_id
     WHERE g.user_id = ${userId}
       ${timeClass ? sql`AND g.time_class = ${timeClass}` : sql``}
-    ORDER BY atp.swing_cp DESC
+    ORDER BY atp.swing_cp ASC
     LIMIT ${limit}
   `);
 
