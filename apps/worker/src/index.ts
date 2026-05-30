@@ -70,11 +70,11 @@ const heartbeatWorker = new Worker(
 );
 
 // Ping the analysis service every 25 minutes to prevent HF Spaces from sleeping.
-await heartbeatQueue.add(
+heartbeatQueue.add(
   JOB_TYPES.HEARTBEAT,
   {},
   { repeat: { every: 25 * 60 * 1000 }, jobId: 'hf-keepalive' },
-);
+).catch((err: unknown) => console.error('[heartbeat] Failed to register repeat job:', err));
 
 syncWorker.on('completed', (job) => {
   console.log(`[worker] ${job.name} completed (${job.id})`);
