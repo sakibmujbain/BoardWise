@@ -231,7 +231,7 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
 
       {/* Tab bar */}
       <div style={{
-        display: 'flex', borderBottom: '1px solid rgba(34,197,94,0.12)',
+        display: 'flex',
         background: 'rgba(255,255,255,0.01)',
         border: '1px solid rgba(34,197,94,0.15)', borderTop: 'none', borderBottom: '1px solid rgba(34,197,94,0.12)',
         overflowX: 'auto',
@@ -248,7 +248,7 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
                 display: 'flex', alignItems: 'center', gap: 7,
                 padding: '13px 20px', whiteSpace: 'nowrap',
                 background: isActive ? 'rgba(34,197,94,0.1)' : 'transparent',
-                borderRight: '1px solid rgba(34,197,94,0.08)', borderBottom: 'none',
+                borderRight: '1px solid rgba(34,197,94,0.08)',
                 borderTop: 'none', borderLeft: 'none',
                 borderBottom: isActive ? '2px solid #22c55e' : '2px solid transparent',
                 color: isActive ? '#22c55e' : '#86efac',

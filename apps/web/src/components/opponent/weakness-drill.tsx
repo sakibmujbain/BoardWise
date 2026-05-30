@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { Chess } from 'chess.js';
+import { Chess, type Square } from 'chess.js';
 import { ChevronRight, ChevronLeft, Eye, Zap } from 'lucide-react';
 
 const Chessboard = dynamic(
@@ -117,7 +117,7 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
     if (!pos || revealed || !selectedSquare || !displayFen) return new Set<string>();
     try {
       const chess = new Chess(displayFen);
-      const moves = chess.moves({ square: selectedSquare, verbose: true });
+      const moves = chess.moves({ square: selectedSquare as Square, verbose: true });
       return new Set(moves.map((m) => m.to));
     } catch {
       return new Set<string>();
@@ -195,7 +195,7 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
     (square: string) => {
       if (revealed || !pos || !displayFen) return;
       const chess = new Chess(displayFen);
-      const piece = chess.get(square);
+      const piece = chess.get(square as Square);
       if (!selectedSquare) {
         if (piece && piece.color === chess.turn()) {
           setSelectedSquare(square);
@@ -207,7 +207,7 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
         return;
       }
       if (validTargets.has(square)) {
-        const needPromo = chess.get(selectedSquare)?.type === 'p' && (square[1] === '8' || square[1] === '1');
+        const needPromo = chess.get(selectedSquare as Square)?.type === 'p' && (square[1] === '8' || square[1] === '1');
         tryMove(selectedSquare, square, needPromo ? 'q' : undefined);
         setSelectedSquare(null);
       } else {

@@ -6,8 +6,6 @@ patterns, phase weaknesses, and blunder distributions. Results are stored
 directly in the opponent_profiles table.
 """
 
-from __future__ import annotations
-
 import json
 from typing import Any
 
