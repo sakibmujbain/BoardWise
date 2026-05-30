@@ -226,7 +226,6 @@ export function CoachChat({
       hasAutoOpened.current = true;
       send(autoOpenerPrompt.trim());
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount (or when key/persona remounts)
   }, [autoOpenerPrompt]);
 
   useEffect(() => {
