@@ -297,31 +297,43 @@ export default function GameReviewPage() {
     <div
       className={
         reviewExpanded
-          ? 'fixed inset-0 z-50 flex flex-col bg-background'
+          ? 'fixed inset-0 z-50 flex flex-col bg-background pt-14 md:pt-0'
           : 'bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5'
       }
     >
-      <div className="flex items-center justify-between flex-wrap gap-3 mb-4 shrink-0">
-        <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">
-          Move-by-Move Review
-        </h2>
+      {/* Header — sticky so Exit button is always reachable on mobile */}
+      <div className={`flex items-center justify-between flex-wrap gap-2 shrink-0 ${reviewExpanded ? 'px-3 py-2 border-b border-gray-200 dark:border-gray-700 bg-background' : 'mb-4'}`}>
+        {reviewExpanded ? (
+          /* In full-screen: show Exit button prominently on the left for easy tap */
+          <button
+            type="button"
+            onClick={() => setReviewExpanded(false)}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
+            ◻ Exit full screen
+          </button>
+        ) : (
+          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-200">
+            Move-by-Move Review
+          </h2>
+        )}
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setCoachVisible((v) => !v)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            title={coachVisible ? 'Hide AI Coach' : 'Show AI Coach'}
           >
             {coachVisible ? '💬 Hide Coach' : '💬 Show Coach'}
           </button>
-          <button
-            type="button"
-            onClick={() => setReviewExpanded((e) => !e)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            title={reviewExpanded ? 'Exit full screen' : 'Expand to full screen'}
-          >
-            {reviewExpanded ? <>◻ Exit full screen</> : <>⛶ Full screen</>}
-          </button>
+          {!reviewExpanded && (
+            <button
+              type="button"
+              onClick={() => setReviewExpanded(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              ⛶ Full screen
+            </button>
+          )}
           <DeepAnalysisButton
             gameId={gameId}
             onDone={async () => {
@@ -335,11 +347,11 @@ export default function GameReviewPage() {
       <div
         className={
           reviewExpanded
-            ? 'flex-1 min-h-0 flex flex-col lg:flex-row gap-4 p-4'
+            ? 'flex-1 min-h-0 flex flex-col lg:flex-row gap-4 p-3 overflow-y-auto lg:overflow-hidden'
             : 'grid grid-cols-1 lg:grid-cols-[55%_45%] gap-4 items-stretch min-h-[420px]'
         }
       >
-        <div className={reviewExpanded ? 'flex-1 min-h-0 flex flex-col items-center lg:items-stretch' : 'min-w-0 flex flex-col'}>
+        <div className={reviewExpanded ? 'shrink-0 lg:flex-1 lg:min-h-0 flex flex-col items-center lg:items-stretch' : 'min-w-0 flex flex-col'}>
           <GameReviewBoard
             positions={data.positions}
             playerColor={data.playerColor}
