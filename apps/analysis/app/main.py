@@ -1,8 +1,10 @@
 import time
+import traceback
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from .config import settings
 from .routers.analysis import router as analysis_router
@@ -40,6 +42,16 @@ app.add_middleware(
 
 app.include_router(analysis_router)
 app.include_router(opponent_router)
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    tb = traceback.format_exc()
+    print(f"[boardwise-analysis] Unhandled exception on {request.method} {request.url.path}:\n{tb}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": str(exc), "traceback": tb[-1000:]},
+    )
 
 
 @app.get("/health")

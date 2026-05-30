@@ -11,6 +11,9 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.json ./
 COPY packages/ packages/
 COPY apps/worker/ apps/worker/
+COPY start-worker.sh ./
+RUN chmod +x start-worker.sh
 
 ENV NODE_ENV=production
-CMD ["node_modules/.bin/tsx", "apps/worker/src/index.ts"]
+EXPOSE 7860
+CMD ["./start-worker.sh"]

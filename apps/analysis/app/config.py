@@ -1,5 +1,6 @@
 import shutil
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -31,6 +32,19 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
 
     model_config = {"env_prefix": "ANALYSIS_", "env_file": ".env"}
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def fix_db_url(cls, v: str) -> str:
+        # Neon dashboard gives postgresql:// but asyncpg needs postgresql+asyncpg://
+        # Also sslmode=require → ssl=require for asyncpg
+        if isinstance(v, str):
+            if v.startswith("postgres://"):
+                v = "postgresql+asyncpg://" + v[len("postgres://"):]
+            elif v.startswith("postgresql://"):
+                v = "postgresql+asyncpg://" + v[len("postgresql://"):]
+            v = v.replace("sslmode=require", "ssl=require")
+        return v
 
     def get_stockfish_path(self) -> str:
         if self.stockfish_path:
