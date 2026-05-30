@@ -17,7 +17,7 @@ async function checkDeepRateLimit(userId: string): Promise<{ allowed: boolean; r
     if (count === 1) await redis.expire(key, 86400); // TTL = 24 hours
     return { allowed: count <= DEEP_DAILY_LIMIT, remaining: Math.max(0, DEEP_DAILY_LIMIT - count) };
   } catch {
-    return { allowed: true, remaining: DEEP_DAILY_LIMIT }; // fail open
+    return { allowed: false, remaining: 0 }; // fail closed
   }
 }
 

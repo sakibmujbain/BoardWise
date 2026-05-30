@@ -43,77 +43,91 @@ export async function POST(
 
   const redis = getRedis();
 
-  // INCR atomically first to avoid race condition — two simultaneous requests
-  // both reading the same count would both pass the check then both increment.
-  const dKey = dailyKey(userId);
-  const newCount = await redis.incr(dKey);
-  if (newCount === 1) await redis.expire(dKey, 60 * 60 * 26);
-
-  if (newCount > DAILY_LIMIT) {
-    await redis.decr(dKey); // undo the increment
+  // Distributed lock prevents two simultaneous requests from both passing
+  // the in-flight DB check before either has inserted the DB row.
+  const lockKey = `opponent:lock:${uname}`;
+  const locked = await redis.set(lockKey, '1', 'EX', 30, 'NX');
+  if (!locked) {
     return NextResponse.json(
-      {
-        error: `Daily limit reached. You can run ${DAILY_LIMIT} opponent analyses per day.`,
-        remaining: 0,
-      },
-      { status: 429 },
-    );
-  }
-
-  const cooldownKey = `opponent:cooldown:${uname}`;
-  const cooldownHit = await redis.get(cooldownKey);
-  if (cooldownHit) {
-    return NextResponse.json(
-      {
-        error: `${uname} was analyzed recently. Refresh available in ${CACHE_HOURS}h.`,
-        cooldown: true,
-      },
-      { status: 429 },
-    );
-  }
-
-  // Reject if an analysis is already in-flight for this opponent
-  const inFlight = await db.execute(sql`
-    SELECT stockfish_status FROM opponent_profiles
-    WHERE platform = 'chesscom' AND lower(username) = ${uname}
-      AND stockfish_status IN ('queued', 'running')
-    LIMIT 1
-  `);
-  if ((inFlight as unknown[]).length) {
-    await redis.decr(dKey); // undo the earlier increment
-    return NextResponse.json(
-      { error: `Analysis for ${uname} is already in progress. Poll status to check.`, cooldown: true },
+      { error: `Analysis for ${uname} is already being queued. Please wait.`, cooldown: true },
       { status: 409 },
     );
   }
 
-  await db.execute(sql`
-    INSERT INTO opponent_profiles (platform, username, stockfish_status)
-    VALUES ('chesscom', ${uname}, 'queued')
-    ON CONFLICT (platform, username) DO UPDATE
-      SET stockfish_status = 'queued',
-          stockfish_error  = NULL,
-          updated_at       = NOW()
-  `);
+  try {
+    // INCR atomically first to avoid race condition on the daily limit.
+    const dKey = dailyKey(userId);
+    const newCount = await redis.incr(dKey);
+    if (newCount === 1) await redis.expire(dKey, 60 * 60 * 26);
 
-  // Bust any cached battle plans so they regenerate with fresh engine data once complete
-  await invalidateByPrefix(`opponent:battleplan:${uname}:`);
+    if (newCount > DAILY_LIMIT) {
+      await redis.decr(dKey);
+      return NextResponse.json(
+        {
+          error: `Daily limit reached. You can run ${DAILY_LIMIT} opponent analyses per day.`,
+          remaining: 0,
+        },
+        { status: 429 },
+      );
+    }
 
-  const queue = getOpponentQueue();
-  await queue.add(
-    JOB_TYPES.ANALYZE_OPPONENT,
-    { username: uname, platform: 'chesscom', requestedByUserId: userId, gameCount: GAME_COUNT },
-    { attempts: 2, backoff: { type: 'exponential', delay: 5000 } },
-  );
+    const cooldownKey = `opponent:cooldown:${uname}`;
+    const cooldownHit = await redis.get(cooldownKey);
+    if (cooldownHit) {
+      await redis.decr(dKey);
+      return NextResponse.json(
+        {
+          error: `${uname} was analyzed recently. Refresh available in ${CACHE_HOURS}h.`,
+          cooldown: true,
+        },
+        { status: 429 },
+      );
+    }
 
-  await redis.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');
+    // Reject if an analysis is already in-flight for this opponent
+    const inFlight = await db.execute(sql`
+      SELECT stockfish_status FROM opponent_profiles
+      WHERE platform = 'chesscom' AND lower(username) = ${uname}
+        AND stockfish_status IN ('queued', 'running')
+      LIMIT 1
+    `);
+    if ((inFlight as unknown[]).length) {
+      await redis.decr(dKey);
+      return NextResponse.json(
+        { error: `Analysis for ${uname} is already in progress. Poll status to check.`, cooldown: true },
+        { status: 409 },
+      );
+    }
 
-  return NextResponse.json({
-    queued: true,
-    username: uname,
-    remaining: Math.max(0, DAILY_LIMIT - newCount),
-    message: `Stockfish analysis queued for ${uname}. Poll status to check progress.`,
-  });
+    await db.execute(sql`
+      INSERT INTO opponent_profiles (platform, username, stockfish_status)
+      VALUES ('chesscom', ${uname}, 'queued')
+      ON CONFLICT (platform, username) DO UPDATE
+        SET stockfish_status = 'queued',
+            stockfish_error  = NULL,
+            updated_at       = NOW()
+    `);
+
+    await invalidateByPrefix(`opponent:battleplan:${uname}:`);
+
+    const queue = getOpponentQueue();
+    await queue.add(
+      JOB_TYPES.ANALYZE_OPPONENT,
+      { username: uname, platform: 'chesscom', requestedByUserId: userId, gameCount: GAME_COUNT },
+      { attempts: 2, backoff: { type: 'exponential', delay: 5000 } },
+    );
+
+    await redis.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');
+
+    return NextResponse.json({
+      queued: true,
+      username: uname,
+      remaining: Math.max(0, DAILY_LIMIT - newCount),
+      message: `Stockfish analysis queued for ${uname}. Poll status to check progress.`,
+    });
+  } finally {
+    await redis.del(lockKey);
+  }
 }
 
 export async function GET(

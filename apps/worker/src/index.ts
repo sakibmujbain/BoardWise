@@ -5,6 +5,8 @@ import { createRedisConnection } from './lib/redis';
 import { handleSyncUser } from './jobs/sync-user';
 import { handleAnalyzeGame } from './jobs/analyze-game';
 import { handleAnalyzeOpponent } from './jobs/analyze-opponent';
+import { handleHeartbeat } from './jobs/heartbeat';
+import { heartbeatQueue } from './lib/queues';
 
 console.log('[worker] Starting BoardWise Worker...');
 
@@ -59,6 +61,21 @@ const opponentWorker = new Worker(
   { connection: createRedisConnection(), concurrency: 1 },
 );
 
+const heartbeatWorker = new Worker(
+  QUEUE_NAMES.HEARTBEAT,
+  async (job) => {
+    if (job.name === JOB_TYPES.HEARTBEAT) return handleHeartbeat();
+  },
+  { connection: createRedisConnection(), concurrency: 1 },
+);
+
+// Ping the analysis service every 25 minutes to prevent HF Spaces from sleeping.
+await heartbeatQueue.add(
+  JOB_TYPES.HEARTBEAT,
+  {},
+  { repeat: { every: 25 * 60 * 1000 }, jobId: 'hf-keepalive' },
+);
+
 syncWorker.on('completed', (job) => {
   console.log(`[worker] ${job.name} completed (${job.id})`);
 });
@@ -88,6 +105,7 @@ async function shutdown() {
   await syncWorker.close();
   await analysisWorker.close();
   await opponentWorker.close();
+  await heartbeatWorker.close();
   process.exit(0);
 }
 

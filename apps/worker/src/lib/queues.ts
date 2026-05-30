@@ -6,6 +6,7 @@ export const syncQueue = new Queue(QUEUE_NAMES.SYNC, { connection: createRedisCo
 export const analysisQueue = new Queue(QUEUE_NAMES.ANALYSIS, { connection: createRedisConnection() });
 export const opponentQueue = new Queue(QUEUE_NAMES.OPPONENT, { connection: createRedisConnection() });
 export const aggQueue = new Queue(QUEUE_NAMES.AGGREGATION, { connection: createRedisConnection() });
+export const heartbeatQueue = new Queue(QUEUE_NAMES.HEARTBEAT, { connection: createRedisConnection() });
 
 export interface SyncUserJobData {
   userId: string;

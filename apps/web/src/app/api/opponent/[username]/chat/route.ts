@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 function buildCoachSystemPrompt(
   opponentUsername: string,
@@ -79,6 +80,11 @@ export async function POST(
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 503 });
 
+  const { allowed } = await checkRateLimit(`chat:${userId}`, 20, 3600);
+  if (!allowed) {
+    return NextResponse.json({ error: 'Rate limit: 20 chat messages per hour.' }, { status: 429 });
+  }
+
   const { messages, battlePlan } = await req.json() as {
     messages: Array<{ role: 'user' | 'model'; content: string }>;
     battlePlan?: Record<string, unknown> | null;
@@ -115,10 +121,10 @@ export async function POST(
 
   // Use streaming from Gemini
   const geminiRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?key=${encodeURIComponent(apiKey)}&alt=sse`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents,

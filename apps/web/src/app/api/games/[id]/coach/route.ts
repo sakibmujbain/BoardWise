@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
 import { Chess } from 'chess.js';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -175,6 +176,12 @@ export async function POST(
 
   const { id } = await params;
   const userId = session.user.id;
+
+  const { allowed } = await checkRateLimit(`coach:${userId}`, 20, 3600);
+  if (!allowed) {
+    return NextResponse.json({ error: 'Rate limit: 20 coach messages per hour.' }, { status: 429 });
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 503 });
@@ -241,10 +248,10 @@ export async function POST(
 
   const model = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
   const geminiRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?key=${encodeURIComponent(apiKey)}&alt=sse`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents,

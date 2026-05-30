@@ -24,6 +24,7 @@ export const JOB_TYPES = {
   ANALYZE_OPPONENT: 'ANALYZE_OPPONENT',
   REBUILD_AGGS_USER: 'REBUILD_AGGS_USER',
   REBUILD_AGGS_GROUP: 'REBUILD_AGGS_GROUP',
+  HEARTBEAT: 'HEARTBEAT',
 } as const;
 export type JobType = (typeof JOB_TYPES)[keyof typeof JOB_TYPES];
 
@@ -32,6 +33,7 @@ export const QUEUE_NAMES = {
   ANALYSIS: 'analysis-queue',
   AGGREGATION: 'agg-queue',
   OPPONENT: 'opponent-queue',
+  HEARTBEAT: 'heartbeat-queue',
 } as const;
 
 export const SESSION_GAP_MINUTES = 25;
