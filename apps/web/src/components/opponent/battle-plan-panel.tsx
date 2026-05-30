@@ -46,7 +46,7 @@ const WAR_ROOM_TABS: Array<{ id: WarRoomTab; label: string; icon: React.ReactNod
 ];
 
 export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, initialBlunderPositions = [], onPlanGenerated }: Props) {
-  const [plan, setPlan] = useState<BattlePlan | null>((initialPlan as BattlePlan) ?? null);
+  const [plan, setPlan] = useState<BattlePlan | null>((initialPlan as unknown as BattlePlan) ?? null);
   const [blunderPositions, setBlunderPositions] = useState<BlunderPosition[]>(initialBlunderPositions);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
