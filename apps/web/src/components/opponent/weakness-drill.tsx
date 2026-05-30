@@ -7,7 +7,7 @@ import { ChevronRight, ChevronLeft, Eye, Zap } from 'lucide-react';
 
 const Chessboard = dynamic(
   () => import('react-chessboard').then((m) => m.Chessboard),
-  { ssr: false, loading: () => <div style={{ width: 320, height: 320, background: 'rgba(255,255,255,0.04)', borderRadius: 10 }} /> }
+  { ssr: false, loading: () => <div style={{ width: '100%', aspectRatio: '1', background: 'rgba(255,255,255,0.04)', borderRadius: 10 }} /> }
 );
 
 export interface BlunderPosition {
@@ -327,9 +327,10 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="grid grid-cols-1 md:grid-cols-[min(320px,100%)_1fr] gap-4 md:gap-5 items-start">
         {/* Board */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ width: '100%', maxWidth: 320 }}>
           <Chessboard
             options={{
               position: displayFen,
@@ -347,12 +348,12 @@ export function WeaknessDrill({ positions, sourceLabel }: Props) {
                   ? '0 0 24px rgba(34,197,94,0.2)'
                   : '0 0 24px rgba(239,68,68,0.15)',
                 width: '100%',
-                maxWidth: '320px',
               },
               darkSquareStyle: { backgroundColor: '#4a6741' },
               lightSquareStyle: { backgroundColor: '#c8e6b4' },
             }}
           />
+          </div>
 
           {/* Nav + flip */}
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
