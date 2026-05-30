@@ -124,7 +124,7 @@ export const analysisJobs = pgTable(
     error: text('error'),
   },
   (table) => [
-    index('analysis_jobs_game_id_idx').on(table.gameId),
+    uniqueIndex('analysis_jobs_game_id_mode_idx').on(table.gameId, table.mode),
     index('analysis_jobs_status_idx').on(table.status),
   ],
 );
