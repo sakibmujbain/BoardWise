@@ -27,7 +27,6 @@ const navItems: NavItem[] = [
   { href: '/dashboard/tilt',       label: 'Tilt Coach', icon: Brain },
   { href: '/dashboard/opponent',    label: 'Opponent',   icon: Target },
   { href: '/dashboard/groups',     label: 'Groups',     icon: Users },
-  { href: '/settings',             label: 'Settings',   icon: Settings },
 ];
 
 function NavContent({ onNavigate }: { onNavigate?: () => void }) {
@@ -53,7 +52,8 @@ function NavContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <>
       {/* User badge — prototype style */}
-      <div
+      <Link
+        href="/"
         style={{
           margin: '14px 14px 6px',
           padding: '12px 14px',
@@ -63,6 +63,7 @@ function NavContent({ onNavigate }: { onNavigate?: () => void }) {
           display: 'flex',
           alignItems: 'center',
           gap: 10,
+          textDecoration: 'none',
         }}
       >
         <div
@@ -112,7 +113,7 @@ function NavContent({ onNavigate }: { onNavigate?: () => void }) {
             }}
           />
         )}
-      </div>
+      </Link>
 
       {/* Section label */}
       <div
@@ -307,7 +308,7 @@ export function Sidebar() {
 
 function LogoMark() {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+    <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: 12, textDecoration: 'none' }}>
       <div style={{
         width: 38, height: 38, borderRadius: 12, flexShrink: 0,
         background: 'linear-gradient(135deg,#22c55e,#16a34a)',
@@ -322,6 +323,6 @@ function LogoMark() {
           CHESS ANALYTICS
         </span>
       </div>
-    </div>
+    </Link>
   );
 }

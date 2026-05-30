@@ -1,7 +1,8 @@
 import type { Job } from 'bullmq';
 import { PUBAPI_BASE_URL } from '@chess/shared';
 
-const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL ?? 'http://localhost:8000';
+const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL;
+if (!ANALYSIS_SERVICE_URL) throw new Error('ANALYSIS_SERVICE_URL env var is required');
 const USER_AGENT = process.env.CHESSCOM_USER_AGENT ?? 'BoardWise/1.0';
 
 export interface AnalyzeOpponentJobData {

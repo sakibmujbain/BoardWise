@@ -18,7 +18,7 @@ async def _get_game(game_id: str, db: AsyncSession):
     row = result.fetchone()
     if not row:
         raise HTTPException(status_code=404, detail=f"Game {game_id} not found")
-    if not row.pgn:
+    if not row.pgn or not row.pgn.strip():
         raise HTTPException(status_code=422, detail="Game has no PGN stored")
     return row
 
