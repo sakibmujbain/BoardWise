@@ -273,8 +273,13 @@ export default function OpponentPage() {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid rgba(34,197,94,0.1)', paddingBottom: 2 }}>
+      {/* Tabs — horizontally scrollable on mobile */}
+      <div style={{
+        display: 'flex', gap: 4,
+        borderBottom: '1px solid rgba(34,197,94,0.1)', paddingBottom: 2,
+        overflowX: 'auto', WebkitOverflowScrolling: 'touch' as React.CSSProperties['WebkitOverflowScrolling'],
+        scrollbarWidth: 'none' as React.CSSProperties['scrollbarWidth'],
+      }}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;
           const isDisabled = tab.id === 'stockfish' && !stockfishDone;
@@ -283,19 +288,19 @@ export default function OpponentPage() {
               key={tab.id}
               onClick={() => !isDisabled && setActiveTab(tab.id)}
               style={{
-                display: 'flex', alignItems: 'center', gap: 7,
-                padding: '8px 16px', borderRadius: '10px 10px 0 0',
+                display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0,
+                padding: '8px 12px', borderRadius: '10px 10px 0 0',
                 background: isActive ? 'rgba(34,197,94,0.1)' : 'transparent',
                 border: isActive ? '1px solid rgba(34,197,94,0.25)' : '1px solid transparent',
                 borderBottom: isActive ? '1px solid rgba(34,197,94,0.1)' : 'none',
                 color: isActive ? '#22c55e' : '#86efac',
-                fontSize: 13, fontWeight: isActive ? 700 : 400,
+                fontSize: 12, fontWeight: isActive ? 700 : 400,
                 opacity: isDisabled ? 0.35 : 1,
                 cursor: isDisabled ? 'not-allowed' : 'pointer',
-                transition: 'all 0.15s', fontFamily: 'inherit',
+                transition: 'all 0.15s', fontFamily: 'inherit', whiteSpace: 'nowrap',
               }}
             >
-              <span style={{ fontSize: 15 }}>{tab.icon}</span>
+              <span style={{ fontSize: 14 }}>{tab.icon}</span>
               {tab.label}
               {tab.id === 'stockfish' && !stockfishDone && (
                 <span style={{ fontSize: 9, opacity: 0.5, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
