@@ -54,7 +54,7 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set());
 
   useEffect(() => {
-    if (initialPlan) setPlan(initialPlan as BattlePlan);
+    if (initialPlan) setPlan(initialPlan as unknown as BattlePlan);
   }, [initialPlan]);
 
   // Sync drill positions when parent loads them after initial render
