@@ -19,7 +19,14 @@ import { createRedisConnection } from '../lib/redis';
 async function invalidateUserCache(userId: string) {
   try {
     const redis = createRedisConnection();
-    const prefixes = [`tilt:${userId}:`, `openings:${userId}:`, `dashboard:overview:${userId}:`, `dashboard:trends:${userId}:`];
+    const prefixes = [
+      `tilt:${userId}:`,
+      `openings:${userId}:`,
+      `dashboard:overview:${userId}:`,
+      `dashboard:trends:${userId}:`,
+      `dashboard:phases:${userId}:`,
+      `dashboard:breakdowns:${userId}:`,
+    ];
     for (const prefix of prefixes) {
       const keys = await redis.keys(`${prefix}*`);
       if (keys.length > 0) await redis.del(...keys);

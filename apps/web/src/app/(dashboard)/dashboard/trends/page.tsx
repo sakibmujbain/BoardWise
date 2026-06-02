@@ -14,6 +14,10 @@ interface TrendsData {
   streaks: { longestWin: number; longestLoss: number };
 }
 
+// ── Browser-side cache ────────────────────────────────────────────────────────
+const CACHE_TTL = 2 * 60 * 1000;
+const trendsCache = new Map<string, { data: TrendsData; fetchedAt: number }>();
+
 function TrendsContent() {
   const searchParams = useSearchParams();
   const [data, setData] = useState<TrendsData | null>(null);
@@ -21,10 +25,18 @@ function TrendsContent() {
   const [granularity, setGranularity] = useState<'weekly' | 'monthly'>('weekly');
 
   useEffect(() => {
+    const key = searchParams.toString() || 'all';
+    const cached = trendsCache.get(key);
+    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
+      setData(cached.data); setLoading(false); return;
+    }
     setLoading(true);
     fetch(`/api/dashboard/trends?${searchParams.toString()}`)
       .then((r) => r.json())
-      .then((d) => { setData(d); setLoading(false); });
+      .then((d) => {
+        setData(d); setLoading(false);
+        trendsCache.set(key, { data: d, fetchedAt: Date.now() });
+      });
   }, [searchParams]);
 
   const chartData = granularity === 'weekly' ? data?.weekly : data?.monthly;
@@ -41,7 +53,7 @@ function TrendsContent() {
 
       <FilterBar />
 
-      {loading ? (
+      {loading && !data ? (
         <div className="flex justify-center py-12 md:py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
       ) : (
         <>

@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, games } from '@chess/db';
 import { eq, and, gte, lte, sql } from 'drizzle-orm';
+import { getCached } from '@/lib/cache';
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,7 +12,15 @@ export async function GET(request: NextRequest) {
 
     const params = request.nextUrl.searchParams;
     const userId = session.user.id;
+    const cacheKey = `dashboard:breakdowns:${userId}:${params.toString()}`;
+    return NextResponse.json(await getCached(cacheKey, 300, () => computeBreakdowns(userId, params)));
+  } catch (err) {
+    console.error('Dashboard breakdowns error:', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
 
+async function computeBreakdowns(userId: string, params: URLSearchParams) {
     const conditions = [eq(games.userId, userId)];
     const timeClass = params.get('timeClass');
     if (timeClass) conditions.push(eq(games.timeClass, timeClass as 'bullet' | 'blitz' | 'rapid' | 'daily'));
@@ -82,7 +91,7 @@ export async function GET(request: NextRequest) {
       .orderBy(sql`count(*) desc`)
       .limit(10);
 
-    return NextResponse.json({
+    return {
       byColor: byColor.map((c) => ({
         ...c,
         winRate: c.total > 0 ? Math.round((c.wins / c.total) * 100) : 0,
@@ -99,9 +108,5 @@ export async function GET(request: NextRequest) {
         ...o,
         winRate: o.total > 0 ? Math.round((o.wins / o.total) * 100) : 0,
       })),
-    });
-  } catch (err) {
-    console.error('Dashboard breakdowns error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
+    };
 }

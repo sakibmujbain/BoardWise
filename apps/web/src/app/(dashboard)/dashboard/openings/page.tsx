@@ -36,6 +36,10 @@ interface OpeningsData {
   leaks: LeakStat[];
 }
 
+// ── Browser-side cache ────────────────────────────────────────────────────────
+const CACHE_TTL = 2 * 60 * 1000;
+const openingsCache = new Map<string, { data: OpeningsData; fetchedAt: number }>();
+
 const ECO_FAMILY: Record<string, string> = {
   A: 'Irregular / Flank',
   B: 'Semi-Open (1.e4)',
@@ -237,9 +241,18 @@ export default function OpeningsPage() {
 
   useEffect(() => {
     const color = colorFilter === 'all' ? '' : `&color=${colorFilter}`;
+    const key = colorFilter;
+    const cached = openingsCache.get(key);
+    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
+      setData(cached.data); setLoading(false); return;
+    }
+    setLoading(true);
     fetch(`/api/openings?minGames=1${color}`)
       .then((r) => r.json())
-      .then((d) => { setData(d); setLoading(false); })
+      .then((d) => {
+        setData(d); setLoading(false);
+        openingsCache.set(key, { data: d, fetchedAt: Date.now() });
+      })
       .catch(() => setLoading(false));
   }, [colorFilter]);
 

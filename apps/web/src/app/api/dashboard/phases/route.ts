@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, games } from '@chess/db';
 import { eq, and, gte, lte, isNotNull } from 'drizzle-orm';
+import { getCached } from '@/lib/cache';
 
 // Heuristic: classify game phase winner based on total moves
 // Opening: decided in ≤15 moves
@@ -21,7 +22,15 @@ export async function GET(request: NextRequest) {
 
     const params = request.nextUrl.searchParams;
     const userId = session.user.id;
+    const cacheKey = `dashboard:phases:${userId}:${params.toString()}`;
+    return NextResponse.json(await getCached(cacheKey, 300, () => computePhases(userId, params)));
+  } catch (err) {
+    console.error('Phase performance error:', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
 
+async function computePhases(userId: string, params: URLSearchParams) {
     const conditions = [eq(games.userId, userId), isNotNull(games.totalMoves)];
     const timeClass = params.get('timeClass');
     if (timeClass) conditions.push(eq(games.timeClass, timeClass as 'bullet' | 'blitz' | 'rapid' | 'daily'));
@@ -50,16 +59,12 @@ export async function GET(request: NextRequest) {
       else phases[phase].losses++;
     }
 
-    return NextResponse.json({
+    return {
       phases: Object.entries(phases).map(([name, stats]) => ({
         name,
         ...stats,
         winRate: stats.total > 0 ? Math.round((stats.wins / stats.total) * 100) : 0,
       })),
       note: 'Phase classified by game length: opening ≤15 moves, middlegame 16–40, endgame 40+',
-    });
-  } catch (err) {
-    console.error('Phase performance error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
+    };
 }

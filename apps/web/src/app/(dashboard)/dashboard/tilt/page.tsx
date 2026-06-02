@@ -77,6 +77,11 @@ const TIME_CLASSES = [
   { value: 'rapid', label: '🕐 Rapid' },
 ];
 
+// ── Browser-side cache ────────────────────────────────────────────────────────
+const CACHE_TTL = 2 * 60 * 1000;
+const tiltCache = new Map<string, { data: TiltData; fetchedAt: number }>();
+const drillCache = new Map<string, { positions: BlunderPosition[]; fetchedAt: number }>();
+
 function glass(extra: React.CSSProperties = {}) {
   return {
     background: 'rgba(6,10,8,0.6)',
@@ -156,29 +161,40 @@ export default function TiltCoachPage() {
   const [blunderPositions, setBlunderPositions] = useState<BlunderPosition[]>([]);
 
   useEffect(() => {
+    const key = timeClass || 'all';
+    const cached = tiltCache.get(key);
+    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
+      setData(cached.data); setLoading(false); return;
+    }
     setLoading(true);
     const url = timeClass ? `/api/tilt?timeClass=${timeClass}` : '/api/tilt';
     fetch(url)
       .then((r) => r.json())
       .then((d) => {
-        setData(d);
-        setLoading(false);
+        setData(d); setLoading(false);
+        tiltCache.set(key, { data: d, fetchedAt: Date.now() });
       })
-      .catch(() => {
-        setError('Failed to load tilt data.');
-        setLoading(false);
-      });
+      .catch(() => { setError('Failed to load tilt data.'); setLoading(false); });
   }, [timeClass]);
 
   useEffect(() => {
+    const key = timeClass || 'all';
+    const cached = drillCache.get(key);
+    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) {
+      setBlunderPositions(cached.positions); return;
+    }
     const url = timeClass ? `/api/tilt/blunder-drill?timeClass=${timeClass}` : '/api/tilt/blunder-drill';
     fetch(url)
       .then((r) => r.json())
-      .then((d) => setBlunderPositions(d.positions ?? []))
+      .then((d) => {
+        const positions = d.positions ?? [];
+        setBlunderPositions(positions);
+        drillCache.set(key, { positions, fetchedAt: Date.now() });
+      })
       .catch(() => setBlunderPositions([]));
   }, [timeClass]);
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary border-t-transparent" />
