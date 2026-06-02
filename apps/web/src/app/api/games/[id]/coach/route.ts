@@ -5,6 +5,7 @@ import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
 import { Chess } from 'chess.js';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { resolveProviderConfig, streamContent } from '@/lib/gemini';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -182,9 +183,9 @@ export async function POST(
     return NextResponse.json({ error: 'Rate limit: 20 coach messages per hour.' }, { status: 429 });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 503 });
+  const providerConfig = resolveProviderConfig(req);
+  if (!providerConfig) {
+    return NextResponse.json({ error: 'No AI provider configured' }, { status: 503 });
   }
 
   const body = await req.json().catch(() => ({})) as {
@@ -241,74 +242,20 @@ export async function POST(
   const gameContext = buildGameContext(game as Record<string, unknown>, positions, turningPoints, summary);
   const systemPrompt = buildSystemPrompt(persona, gameContext);
 
-  const contents = messages.map((m) => ({
-    role: m.role as 'user' | 'model',
-    parts: [{ text: m.content }],
-  }));
-
-  const model = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
-  const geminiRes = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: { maxOutputTokens: 2048, temperature: 0.5 },
-      }),
-    },
+  const result = await streamContent(
+    providerConfig,
+    systemPrompt,
+    messages as Array<{ role: 'user' | 'model'; content: string }>,
+    { maxTokens: 2048, temperature: 0.5 },
   );
 
-  if (!geminiRes.ok) {
-    const err = await geminiRes.text();
-    return NextResponse.json({ error: `Gemini error: ${err}` }, { status: 503 });
+  if (result.error) {
+    if (result.error === 'quota') return NextResponse.json({ error: 'quota_exceeded' }, { status: 429 });
+    console.error('[game-coach] provider error');
+    return NextResponse.json({ error: 'AI coach unavailable. Please try again.' }, { status: 503 });
   }
 
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      const reader = geminiRes.body!.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
-          for (const line of lines) {
-            if (!line.startsWith('data: ')) continue;
-            const data = line.slice(6).trim();
-            if (data === '[DONE]') continue;
-            try {
-              const chunk = JSON.parse(data) as {
-                candidates?: Array<{ content?: { parts?: Array<{ text?: string }>; finishReason?: string } }>;
-              };
-              const text = chunk.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-              const finishReason = chunk.candidates?.[0]?.content?.finishReason;
-              if (text) {
-                controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
-              }
-              if (finishReason === 'STOP') {
-                controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-              }
-            } catch { /* skip */ }
-          }
-        }
-      } finally {
-        reader.releaseLock();
-        controller.close();
-      }
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
-    },
+  return new Response(result.stream, {
+    headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Connection': 'keep-alive' },
   });
 }

@@ -3,7 +3,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
-import { getCached } from '@/lib/cache';
+import { getRedis } from '@/lib/redis';
+import { resolveProviderConfig, generateContent, QuotaError } from '@/lib/gemini';
 
 const BATTLE_PLAN_TTL = 60 * 60 * 12; // 12h cache
 
@@ -174,8 +175,8 @@ export async function GET(
   const uname = username.toLowerCase();
   const userId = session.user.id;
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: 'GEMINI_API_KEY not configured' }, { status: 503 });
+  const providerConfig = resolveProviderConfig(req);
+  if (!providerConfig) return NextResponse.json({ error: 'No AI provider configured' }, { status: 503 });
 
   const rows = await db.execute(sql`
     SELECT stat_summary, stockfish_patterns
@@ -197,32 +198,39 @@ export async function GET(
 
   const cacheKey = `opponent:battleplan:${uname}:${userId}`;
 
-  let battlePlan: Record<string, unknown>;
+  // Check cache first (bypasses double-call issue if we went through getCached wrapper)
+  let battlePlan: Record<string, unknown> | null = null;
   try {
-    battlePlan = await getCached(cacheKey, BATTLE_PLAN_TTL, async () => {
-      const model = process.env.GEMINI_MODEL ?? 'gemini-2.5-flash';
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: buildSystemPrompt() }] },
-            contents: [{ parts: [{ text: buildUserPrompt(uname, profile.stat_summary, profile.stockfish_patterns ?? null, userOpenings) }] }],
-            generationConfig: { maxOutputTokens: 4096, temperature: 0.5, responseMimeType: 'application/json' },
-          }),
-        },
+    const cached = await getRedis().get(cacheKey);
+    if (cached) battlePlan = JSON.parse(cached) as Record<string, unknown>;
+  } catch { /* redis unavailable, continue */ }
+
+  if (!battlePlan) {
+    let rawText: string;
+    try {
+      rawText = await generateContent(
+        providerConfig,
+        buildSystemPrompt(),
+        buildUserPrompt(uname, profile.stat_summary, profile.stockfish_patterns ?? null, userOpenings),
+        { maxTokens: 4096, temperature: 0.5 },
       );
-      if (!response.ok) throw new Error(`Gemini API error ${response.status}: ${await response.text()}`);
-      const data = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>; error?: { message?: string } };
-      if (data.error?.message) throw new Error(data.error.message);
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-      return parseBattlePlanJson(text);
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to generate battle plan';
-    console.error('[battle-plan]', message, err instanceof Error ? err.cause : '');
-    return NextResponse.json({ error: message }, { status: 503 });
+    } catch (err) {
+      if (err instanceof QuotaError) {
+        return NextResponse.json({ error: 'quota_exceeded' }, { status: 429 });
+      }
+      console.error('[battle-plan] provider error:', err instanceof Error ? err.message : err);
+      return NextResponse.json({ error: 'Failed to generate battle plan. Please try again.' }, { status: 503 });
+    }
+
+    try {
+      battlePlan = parseBattlePlanJson(rawText);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Battle plan response was incomplete.';
+      return NextResponse.json({ error: message }, { status: 503 });
+    }
+
+    // Cache for 12 hours (non-blocking)
+    getRedis().setex(cacheKey, BATTLE_PLAN_TTL, JSON.stringify(battlePlan)).catch(() => {});
   }
 
   // Attach blunder positions from stockfish_patterns for the drill
