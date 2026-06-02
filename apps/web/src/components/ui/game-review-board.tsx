@@ -421,7 +421,7 @@ export function GameReviewBoard({
         {/* Eval bar + Board column */}
         <div className="flex gap-2 items-stretch flex-shrink-0 justify-center lg:justify-start">
           {/* Vertical eval bar */}
-          <div style={{ height: blockHeight }} className="hidden sm:block">
+          <div style={{ height: blockHeight }} className="block">
             <EvalBar evalCp={pos.evalCp} isMate={pos.isMate} mateIn={pos.mateIn} />
           </div>
 
