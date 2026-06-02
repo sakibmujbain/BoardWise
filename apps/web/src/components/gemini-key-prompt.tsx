@@ -127,19 +127,20 @@ export function GeminiKeyPrompt({ onSave, settingsMode = false }: Props) {
       )}
 
       {/* Provider tabs */}
-      <div style={{ display: 'flex', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
         {PROVIDERS.map((p) => (
           <button
             key={p.id}
             type="button"
             onClick={() => handleProviderChange(p.id)}
             style={{
-              flex: 1, padding: '7px 4px', borderRadius: 8, fontSize: 11, fontWeight: 600,
+              padding: '7px 4px', borderRadius: 8, fontSize: 11, fontWeight: 600,
               cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.15s',
               border: `1px solid ${provider === p.id ? 'rgba(34,197,94,0.5)' : 'rgba(255,255,255,0.1)'}`,
               background: provider === p.id ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.03)',
-              color: provider === p.id ? '#86efac' : '#86efac',
+              color: '#86efac',
               opacity: provider === p.id ? 1 : 0.5,
+              lineHeight: 1.3,
             }}
           >
             {p.label}
@@ -169,35 +170,34 @@ export function GeminiKeyPrompt({ onSave, settingsMode = false }: Props) {
       </div>
 
       {/* API key input */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <input
-            type="password"
-            placeholder={meta.keyPlaceholder}
-            value={apiKey}
-            onChange={(e) => { setApiKey(e.target.value); setError(''); }}
-            onKeyDown={(e) => e.key === 'Enter' && handleSave()}
-            autoComplete="off"
-            spellCheck={false}
-            style={{
-              flex: 1, padding: '8px 12px', borderRadius: 8, fontSize: 13,
-              background: 'rgba(255,255,255,0.06)',
-              border: `1px solid ${error ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.12)'}`,
-              color: '#f0fdf4', fontFamily: 'monospace', outline: 'none',
-            }}
-          />
-          <button
-            type="button"
-            onClick={handleSave}
-            style={{
-              padding: '8px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600, flexShrink: 0,
-              background: 'rgba(34,197,94,0.85)', color: '#fff', border: 'none',
-              cursor: 'pointer', fontFamily: 'inherit',
-            }}
-          >
-            Save & Retry
-          </button>
-        </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <input
+          type="password"
+          placeholder={meta.keyPlaceholder}
+          value={apiKey}
+          onChange={(e) => { setApiKey(e.target.value); setError(''); }}
+          onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+          autoComplete="off"
+          spellCheck={false}
+          style={{
+            width: '100%', boxSizing: 'border-box',
+            padding: '9px 12px', borderRadius: 8, fontSize: 13,
+            background: 'rgba(255,255,255,0.06)',
+            border: `1px solid ${error ? 'rgba(239,68,68,0.5)' : 'rgba(255,255,255,0.12)'}`,
+            color: '#f0fdf4', fontFamily: 'monospace', outline: 'none',
+          }}
+        />
+        <button
+          type="button"
+          onClick={handleSave}
+          style={{
+            width: '100%', padding: '9px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600,
+            background: 'rgba(34,197,94,0.85)', color: '#fff', border: 'none',
+            cursor: 'pointer', fontFamily: 'inherit',
+          }}
+        >
+          Save & Retry
+        </button>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <a
             href={meta.getKeyUrl}
