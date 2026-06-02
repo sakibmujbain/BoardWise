@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Target, Shield, Eye } from 'lucide-react';
 
 const Chessboard = dynamic(
   () => import('react-chessboard').then((m) => m.Chessboard),
-  { ssr: false, loading: () => <div style={{ width: 360, height: 360, background: 'rgba(255,255,255,0.04)', borderRadius: 10 }} /> }
+  { ssr: false, loading: () => <div style={{ width: '100%', aspectRatio: '1', background: 'rgba(255,255,255,0.04)', borderRadius: 10 }} /> }
 );
 
 interface OpeningLine {
@@ -349,9 +349,10 @@ export function OpeningLab({ openingsToPlay = [], openingsToAvoid = [], opponent
               This line has no move sequence. Click &quot;Regenerate&quot; in the Intel Brief to get a new battle plan with move sequences for step-through.
             </div>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: '360px 1fr', gap: 20, alignItems: 'start' }}>
+          <div className="grid grid-cols-1 md:grid-cols-[min(360px,100%)_1fr] gap-4 md:gap-5 items-start">
           {/* Board */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ width: '100%', maxWidth: 360 }}>
             <Chessboard
               options={{
                 position: currentFen,
@@ -367,12 +368,12 @@ export function OpeningLab({ openingsToPlay = [], openingsToAvoid = [], opponent
                   borderRadius: 10,
                   boxShadow: `0 0 30px ${isPlay ? 'rgba(34,197,94,0.2)' : 'rgba(239,68,68,0.2)'}`,
                   width: '100%',
-                  maxWidth: '360px',
                 },
                 darkSquareStyle: { backgroundColor: '#4a6741' },
                 lightSquareStyle: { backgroundColor: '#c8e6b4' },
               }}
             />
+            </div>
 
             {/* Wrong move message */}
             {wrongMove && (
