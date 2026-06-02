@@ -118,6 +118,8 @@ export function CoachChat({
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [rateLimited, setRateLimited] = useState(false);
+  const [openerSuggestion, setOpenerSuggestion] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const streamBufferRef = useRef('');
@@ -158,13 +160,20 @@ export function CoachChat({
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          if ((err as { error?: string }).error === 'quota_exceeded') {
+          const errMsg = (err as { error?: string }).error ?? '';
+          if (errMsg === 'quota_exceeded') {
             setQuotaExceeded(true);
-            setMessages((m) => m.slice(0, -1)); // undo user message
+            setMessages((m) => m.slice(0, -1));
             setLoading(false);
             return;
           }
-          throw new Error((err as { error?: string }).error ?? `HTTP ${res.status}`);
+          if (res.status === 429) {
+            setRateLimited(true);
+            setMessages((m) => m.slice(0, -1));
+            setLoading(false);
+            return;
+          }
+          throw new Error(errMsg || `HTTP ${res.status}`);
         }
 
         const reader = res.body?.getReader();
@@ -230,10 +239,11 @@ export function CoachChat({
     send(input);
   };
 
+  // Show opener as a suggestion chip rather than auto-sending
   useEffect(() => {
     if (autoOpenerPrompt?.trim() && !hasAutoOpened.current) {
       hasAutoOpened.current = true;
-      send(autoOpenerPrompt.trim());
+      setOpenerSuggestion(autoOpenerPrompt.trim());
     }
   }, [autoOpenerPrompt]);
 
@@ -282,14 +292,14 @@ export function CoachChat({
 
       {/* Persona tabs */}
       {onPersonaChange && (
-        <div className="flex border-b border-border p-1 gap-0.5">
+        <div className="flex border-b border-border p-1 gap-0.5 overflow-x-auto scrollbar-none">
           {(Object.keys(PERSONA_LABELS) as CoachPersona[]).map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => onPersonaChange(p)}
               className={cn(
-                'px-3 py-1.5 text-xs font-medium rounded-md transition-colors',
+                'px-3 py-1.5 text-xs font-medium rounded-md transition-colors shrink-0 whitespace-nowrap',
                 persona === p
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -304,9 +314,20 @@ export function CoachChat({
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0">
         {messages.length === 0 && !streamingContent && (
-          <p className="text-sm text-muted-foreground text-center py-6">
-            Ask about this game. The coach can explain key moments and suggest improvements.
-          </p>
+          <div className="flex flex-col items-center gap-3 py-6">
+            <p className="text-sm text-muted-foreground text-center">
+              Ask about this game. The coach can explain key moments and suggest improvements.
+            </p>
+            {openerSuggestion && (
+              <button
+                type="button"
+                onClick={() => { send(openerSuggestion); setOpenerSuggestion(null); }}
+                className="px-3 py-2 rounded-lg text-xs bg-primary/10 hover:bg-primary/20 border border-primary/30 text-primary font-medium transition-colors text-left max-w-xs"
+              >
+                ✦ {openerSuggestion}
+              </button>
+            )}
+          </div>
         )}
         {messages.map((msg, i) => (
           <div key={i} className={cn('max-w-[95%] space-y-2', msg.role === 'user' ? 'ml-auto' : 'mr-auto')}>
@@ -372,6 +393,14 @@ export function CoachChat({
         )}
         <div ref={bottomRef} />
       </div>
+
+      {/* Rate limit banner */}
+      {rateLimited && !quotaExceeded && (
+        <div className="px-4 py-2.5 border-t border-border flex items-center justify-between gap-3 bg-yellow-950/30">
+          <span className="text-xs text-yellow-400">Rate limit reached — 20 coach messages per hour.</span>
+          <button type="button" onClick={() => setRateLimited(false)} className="text-xs text-muted-foreground hover:text-foreground shrink-0">Dismiss</button>
+        </div>
+      )}
 
       {/* Quota prompt */}
       {quotaExceeded && (
