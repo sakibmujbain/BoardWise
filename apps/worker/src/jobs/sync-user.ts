@@ -7,7 +7,13 @@ import {
   type ChesscomGame,
 } from '@chess/shared';
 import { chesscomClient } from '../lib/chesscom-client';
-import { analysisQueue, type SyncUserJobData } from '../lib/queues';
+import { analysisQueue, syncQueue, type SyncUserJobData } from '../lib/queues';
+
+// Max games to auto-analyze per sync. Most recent are prioritized.
+const AUTO_ANALYSIS_CAP = 50;
+
+// Archives fetched on first sync (most recent N months only).
+const INITIAL_SYNC_MONTHS = 6;
 import { createRedisConnection } from '../lib/redis';
 
 async function invalidateUserCache(userId: string) {
@@ -24,7 +30,7 @@ async function invalidateUserCache(userId: string) {
   }
 }
 
-function parseChesscomGame(
+export function parseChesscomGame(
   game: ChesscomGame,
   userId: string,
   linkedUsername: string,
@@ -110,18 +116,12 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
 
   const [syncRun] = await db
     .insert(syncRuns)
-    .values({
-      userId,
-      status: 'running',
-      startedAt: new Date(),
-    })
+    .values({ userId, status: 'running', startedAt: new Date() })
     .returning();
 
   if (!syncRun) throw new Error('Failed to create sync run');
 
   try {
-    const archives = await chesscomClient.getArchives(username);
-
     const [account] = await db
       .select()
       .from(chessAccounts)
@@ -129,19 +129,21 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
       .limit(1);
 
     const lastSync = account?.lastSyncAt ?? null;
-    const archivesToFetch = filterArchives(archives, lastSync);
+    const isFirstSync = !lastSync;
+
+    const archives = await chesscomClient.getArchives(username);
+    const archivesToFetch = filterArchives(archives, lastSync, isFirstSync);
 
     let totalFetched = 0;
     let totalNew = 0;
     const archivesTotal = archivesToFetch.length;
 
+    // Collect new game IDs+dates; analysis is queued after loop (most recent first, capped)
+    const newGames: Array<{ id: string; endTime: Date }> = [];
+
     for (let archiveIdx = 0; archiveIdx < archivesToFetch.length; archiveIdx++) {
       const archiveUrl = archivesToFetch[archiveIdx]!;
-      await job.updateProgress({
-        archivesProcessed: archiveIdx,
-        archivesTotal,
-        gamesProcessed: totalFetched,
-      });
+      await job.updateProgress({ archivesProcessed: archiveIdx, archivesTotal, gamesProcessed: totalFetched });
 
       const monthData = await chesscomClient.getMonthlyGames(archiveUrl);
       totalFetched += monthData.games.length;
@@ -159,16 +161,29 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
 
         if (inserted) {
           totalNew++;
-          await analysisQueue.add(
-            JOB_TYPES.ANALYZE_GAME_FAST,
-            { gameId: inserted.id, mode: 'fast' as const },
-            { attempts: 3, backoff: { type: 'exponential', delay: 5000 } },
-          );
+          newGames.push({ id: inserted.id, endTime: gameData.endTime });
         }
       }
     }
 
     await job.updateProgress({ archivesProcessed: archivesTotal, archivesTotal, gamesProcessed: totalFetched });
+
+    // Queue analysis for the most recent games only (newest first, capped at AUTO_ANALYSIS_CAP)
+    const toAnalyze = newGames
+      .sort((a, b) => b.endTime.getTime() - a.endTime.getTime())
+      .slice(0, AUTO_ANALYSIS_CAP);
+
+    for (const g of toAnalyze) {
+      await analysisQueue.add(
+        JOB_TYPES.ANALYZE_GAME_FAST,
+        { gameId: g.id, mode: 'fast' as const },
+        { attempts: 3, backoff: { type: 'exponential', delay: 5000 } },
+      );
+    }
+
+    if (toAnalyze.length > 0) {
+      console.log(`[sync] Queued fast analysis for ${toAnalyze.length}/${totalNew} new games (most recent first)`);
+    }
 
     await db
       .update(chessAccounts)
@@ -177,16 +192,22 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
 
     await db
       .update(syncRuns)
-      .set({
-        status: 'completed',
-        finishedAt: new Date(),
-        fetchedGames: totalFetched,
-        newGames: totalNew,
-      })
+      .set({ status: 'completed', finishedAt: new Date(), fetchedGames: totalFetched, newGames: totalNew })
       .where(eq(syncRuns.id, syncRun.id));
 
     console.log(`[sync] Completed for ${username}: ${totalFetched} fetched, ${totalNew} new`);
     if (totalNew > 0) await invalidateUserCache(userId);
+
+    // On first sync: kick off a background job to backfill older archives (no analysis queued)
+    if (isFirstSync) {
+      await syncQueue.add(
+        JOB_TYPES.SYNC_HISTORY,
+        { userId, username },
+        { attempts: 2, backoff: { type: 'exponential', delay: 10_000 } },
+      );
+      console.log(`[sync] Queued historical backfill for ${username}`);
+    }
+
     return { fetched: totalFetched, new: totalNew };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';
@@ -194,20 +215,33 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
       .update(syncRuns)
       .set({ status: 'failed', finishedAt: new Date(), error: message })
       .where(eq(syncRuns.id, syncRun.id));
-
     throw err;
   }
 }
 
-function filterArchives(archives: string[], lastSync: Date | null): string[] {
+function archiveMonth(url: string): string | null {
+  const match = url.match(/\/(\d{4})\/(\d{2})$/);
+  return match ? `${match[1]}/${match[2]}` : null;
+}
+
+function filterArchives(archives: string[], lastSync: Date | null, isFirstSync: boolean): string[] {
+  if (isFirstSync) {
+    // First-time link: only fetch the last INITIAL_SYNC_MONTHS months so the dashboard
+    // is available within seconds. Older history is backfilled by SYNC_HISTORY job.
+    const cutoff = new Date();
+    cutoff.setMonth(cutoff.getMonth() - INITIAL_SYNC_MONTHS);
+    const cutoffStr = `${cutoff.getFullYear()}/${String(cutoff.getMonth() + 1).padStart(2, '0')}`;
+    return archives.filter((url) => {
+      const month = archiveMonth(url);
+      return month ? month >= cutoffStr : true;
+    });
+  }
+
   if (!lastSync) return archives;
 
   const syncMonth = `${lastSync.getFullYear()}/${String(lastSync.getMonth() + 1).padStart(2, '0')}`;
-
   return archives.filter((url) => {
-    const match = url.match(/\/(\d{4})\/(\d{2})$/);
-    if (!match) return true;
-    const archiveMonth = `${match[1]}/${match[2]}`;
-    return archiveMonth >= syncMonth;
+    const month = archiveMonth(url);
+    return month ? month >= syncMonth : true;
   });
 }

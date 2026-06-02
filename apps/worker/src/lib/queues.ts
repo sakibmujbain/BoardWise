@@ -13,6 +13,11 @@ export interface SyncUserJobData {
   username: string;
 }
 
+export interface SyncHistoryJobData {
+  userId: string;
+  username: string;
+}
+
 export interface SyncGroupJobData {
   groupId: string;
 }

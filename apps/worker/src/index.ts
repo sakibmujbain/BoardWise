@@ -3,6 +3,7 @@ import { Worker } from 'bullmq';
 import { QUEUE_NAMES, JOB_TYPES } from '@chess/shared';
 import { createRedisConnection } from './lib/redis';
 import { handleSyncUser } from './jobs/sync-user';
+import { handleSyncHistory } from './jobs/sync-history';
 import { handleAnalyzeGame } from './jobs/analyze-game';
 import { handleAnalyzeOpponent } from './jobs/analyze-opponent';
 import { handleHeartbeat } from './jobs/heartbeat';
@@ -16,6 +17,8 @@ const syncWorker = new Worker(
     switch (job.name) {
       case JOB_TYPES.SYNC_USER:
         return handleSyncUser(job);
+      case JOB_TYPES.SYNC_HISTORY:
+        return handleSyncHistory(job);
       case JOB_TYPES.SYNC_GROUP:
         console.log(`[worker] SYNC_GROUP not yet implemented, job ${job.id}`);
         return;
