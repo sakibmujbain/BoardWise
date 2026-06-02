@@ -313,8 +313,8 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#22c55e', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Target size={13} /> Play These
                 </div>
-                {plan.openingsToPlay.map((o, i) => (
-                  <div key={i} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: i < plan.openingsToPlay.length - 1 ? '1px solid rgba(34,197,94,0.1)' : 'none' }}>
+                {(plan.openingsToPlay ?? []).map((o, i) => (
+                  <div key={i} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: i < (plan.openingsToPlay ?? []).length - 1 ? '1px solid rgba(34,197,94,0.1)' : 'none' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
                       <span style={{ fontSize: 14, fontWeight: 700, color: '#86efac' }}>{o.name}</span>
                       {(o.moves?.length ?? 0) > 0 && (
@@ -344,8 +344,8 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Shield size={13} /> Avoid These
                 </div>
-                {plan.openingsToAvoid.map((o, i) => (
-                  <div key={i} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: i < plan.openingsToAvoid.length - 1 ? '1px solid rgba(239,68,68,0.1)' : 'none' }}>
+                {(plan.openingsToAvoid ?? []).map((o, i) => (
+                  <div key={i} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: i < (plan.openingsToAvoid ?? []).length - 1 ? '1px solid rgba(239,68,68,0.1)' : 'none' }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: '#fca5a5', marginBottom: 5 }}>{o.name}</div>
                     <p style={{ fontSize: 12, color: '#86efac', opacity: 0.7, lineHeight: 1.55, margin: 0 }}>{o.reason}</p>
                   </div>

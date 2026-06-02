@@ -31,7 +31,7 @@ function AccuracyBar({ label, value, color }: { label: string; value: number; co
 }
 
 export function StockfishPanel({ patterns }: StockfishPanelProps) {
-  const maxBlunder = Math.max(...patterns.blunderDistribution.map((b) => b.blunderCount), 1);
+  const maxBlunder = Math.max(...(patterns.blunderDistribution ?? []).map((b) => b.blunderCount), 1);
   const phaseColor = (v: number) => (v >= 70 ? '#22c55e' : v >= 55 ? '#eab308' : '#ef4444');
   const cardStyle: React.CSSProperties = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(34,197,94,0.15)', borderRadius: 16, padding: '20px 22px' };
   const labelStyle: React.CSSProperties = { fontSize: 10, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 7, color: '#86efac' };
@@ -52,7 +52,7 @@ export function StockfishPanel({ patterns }: StockfishPanelProps) {
         </div>
         <div style={cardStyle}>
           <div style={labelStyle}><TrendingDown size={13} /> Blunder Distribution by Move</div>
-          {patterns.blunderDistribution.map((b) => (
+          {(patterns.blunderDistribution ?? []).map((b) => (
             <div key={b.range} style={{ marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                 <span style={{ fontSize: 12, color: '#86efac', opacity: 0.7 }}>Moves {b.range}</span>
