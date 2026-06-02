@@ -453,7 +453,7 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Game plan */}
               <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(34,197,94,0.12)', borderRadius: 14, padding: '16px 18px' }}>
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#86efac', opacity: 0.5, textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
