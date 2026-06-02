@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Key, ChevronDown } from 'lucide-react';
+import { Key } from 'lucide-react';
 import { saveProviderConfig, getProviderConfig, clearProviderConfig, type AIProvider } from '@/lib/gemini-user-key';
 
 // ── Provider metadata ──────────────────────────────────────────────────────────
@@ -148,25 +148,29 @@ export function GeminiKeyPrompt({ onSave, settingsMode = false }: Props) {
         ))}
       </div>
 
-      {/* Model selector */}
-      <div style={{ position: 'relative' }}>
-        <select
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          style={{
-            width: '100%', padding: '8px 32px 8px 12px', borderRadius: 8, fontSize: 12,
-            background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)',
-            color: '#f0fdf4', fontFamily: 'inherit', appearance: 'none', outline: 'none', cursor: 'pointer',
-          }}
-        >
+      {/* Model selector — button pills to avoid native dropdown issues on mobile */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ fontSize: 10, fontWeight: 700, color: '#86efac', opacity: 0.4, letterSpacing: '0.08em', textTransform: 'uppercase' }}>Model</div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {meta.models.map((m) => (
-            <option key={m.id} value={m.id} style={{ background: '#1a1a2e' }}>{m.label}</option>
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => setModel(m.id)}
+              style={{
+                width: '100%', padding: '7px 12px', borderRadius: 8, fontSize: 12,
+                textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
+                border: `1px solid ${model === m.id ? 'rgba(34,197,94,0.5)' : 'rgba(255,255,255,0.08)'}`,
+                background: model === m.id ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)',
+                color: model === m.id ? '#86efac' : '#86efac',
+                opacity: model === m.id ? 1 : 0.5,
+                fontWeight: model === m.id ? 600 : 400,
+              }}
+            >
+              {m.label}
+            </button>
           ))}
-        </select>
-        <ChevronDown size={13} style={{
-          position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-          color: '#86efac', opacity: 0.5, pointerEvents: 'none',
-        }} />
+        </div>
       </div>
 
       {/* API key input */}
@@ -205,7 +209,7 @@ export function GeminiKeyPrompt({ onSave, settingsMode = false }: Props) {
             rel="noopener noreferrer"
             style={{ fontSize: 11, color: '#fbbf24', textDecoration: 'underline', opacity: 0.85 }}
           >
-            Get a free {meta.label} key ↗
+            Get a {meta.label} API key ↗
           </a>
           <span style={{ fontSize: 11, color: '#86efac', opacity: 0.4 }}>{meta.keyHint}</span>
         </div>
