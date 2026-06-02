@@ -48,6 +48,31 @@ const TIME_CLASSES = [
   { key: 'daily', label: '📅 Daily', icon: '📅' },
 ];
 
+// ── Browser-side in-memory cache ──────────────────────────────────────────────
+// Survives navigation within the session (module variable persists while tab is
+// open). Avoids re-fetching when the user leaves and returns to the dashboard.
+const BROWSER_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+
+interface DashboardSnapshot {
+  overview: OverviewData;
+  trends: TrendsData;
+  openings: OpeningRow[];
+  tiltNote: string | null;
+  fetchedAt: number;
+}
+
+const browserCache = new Map<string, DashboardSnapshot>();
+
+function getCachedSnapshot(key: string): DashboardSnapshot | null {
+  const entry = browserCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > BROWSER_CACHE_TTL_MS) {
+    browserCache.delete(key);
+    return null;
+  }
+  return entry;
+}
+
 const glass = (): React.CSSProperties => ({
   background: 'rgba(255,255,255,0.035)',
   border: '1px solid rgba(34,197,94,0.14)',
@@ -103,21 +128,46 @@ function DashboardContent() {
 
   useEffect(() => {
     async function load() {
-      setLoading(true);
       const qs = searchParams.toString();
+      const cacheKey = qs || 'all';
 
+      // Serve from browser cache instantly — no spinner, no requests
+      const cached = getCachedSnapshot(cacheKey);
+      if (cached) {
+        setOverview(cached.overview);
+        setTrends(cached.trends);
+        setOpenings(cached.openings);
+        setTiltNote(cached.tiltNote);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
       const [ov, tr, openRes, tiltRes] = await Promise.all([
         fetch(`/api/dashboard/overview?${qs}`).then((r) => r.json()),
         fetch(`/api/dashboard/trends?${qs}`).then((r) => r.json()),
         fetch(`/api/openings?${qs}&minGames=3`).then((r) => r.json()).catch(() => ({ openings: [] })),
         fetch(`/api/tilt?${qs}`).then((r) => r.json()).catch(() => ({ recommendations: [] })),
       ]);
+
+      const openingsList = Array.isArray(openRes.openings) ? openRes.openings.slice(0, 5) : [];
+      const recs = tiltRes?.recommendations;
+      const note = Array.isArray(recs) && recs.length > 0 ? recs[0]?.body ?? null : null;
+
       setOverview(ov);
       setTrends(tr);
-      setOpenings(Array.isArray(openRes.openings) ? openRes.openings.slice(0, 5) : []);
-      const recs = tiltRes?.recommendations;
-      setTiltNote(Array.isArray(recs) && recs.length > 0 ? recs[0]?.body ?? null : null);
+      setOpenings(openingsList);
+      setTiltNote(note);
       setLoading(false);
+
+      // Save to browser cache for instant loads on next visit
+      browserCache.set(cacheKey, {
+        overview: ov,
+        trends: tr,
+        openings: openingsList,
+        tiltNote: note,
+        fetchedAt: Date.now(),
+      });
     }
     load();
   }, [searchParams]);
