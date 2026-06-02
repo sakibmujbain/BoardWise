@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, games } from '@chess/db';
 import { eq, and, gte, lte, sql } from 'drizzle-orm';
+import { getCached } from '@/lib/cache';
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,6 +12,16 @@ export async function GET(request: NextRequest) {
 
     const params = request.nextUrl.searchParams;
     const userId = session.user.id;
+    const cacheKey = `dashboard:trends:${userId}:${params.toString()}`;
+    const cached = await getCached(cacheKey, 300, () => computeTrends(userId, params));
+    return NextResponse.json(cached);
+  } catch (err) {
+    console.error('Dashboard trends error:', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+async function computeTrends(userId: string, params: URLSearchParams) {
 
     const conditions = [eq(games.userId, userId)];
     const timeClass = params.get('timeClass');
@@ -81,7 +92,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({
+    return {
       weekly: weeklyStats.map((w) => ({
         ...w,
         winRate: w.total > 0 ? Math.round((w.wins / w.total) * 100) : 0,
@@ -91,9 +102,5 @@ export async function GET(request: NextRequest) {
         winRate: m.total > 0 ? Math.round((m.wins / m.total) * 100) : 0,
       })),
       streaks: { longestWin: longestWinStreak, longestLoss: longestLossStreak },
-    });
-  } catch (err) {
-    console.error('Dashboard trends error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
+    };
 }

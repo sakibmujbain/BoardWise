@@ -75,6 +75,7 @@ function DashboardContent() {
   const [openings, setOpenings] = useState<OpeningRow[]>([]);
   const [tiltNote, setTiltNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const hasData = overview !== null;
   const [hoverCard, setHoverCard] = useState<number | null>(null);
   const [activeScrollIndex, setActiveScrollIndex] = useState(0);
   const [showSwipeHint, setShowSwipeHint] = useState(true);
@@ -104,6 +105,7 @@ function DashboardContent() {
     async function load() {
       setLoading(true);
       const qs = searchParams.toString();
+
       const [ov, tr, openRes, tiltRes] = await Promise.all([
         fetch(`/api/dashboard/overview?${qs}`).then((r) => r.json()),
         fetch(`/api/dashboard/trends?${qs}`).then((r) => r.json()),
@@ -120,7 +122,9 @@ function DashboardContent() {
     load();
   }, [searchParams]);
 
-  if (loading) {
+  // Only show full-page spinner on initial load (no data yet).
+  // On filter changes, keep showing the previous data while new data loads.
+  if (loading && !hasData) {
     return (
       <div
         style={{
@@ -162,7 +166,10 @@ function DashboardContent() {
   const tcLabel = TIME_CLASSES.find((t) => t.key === bestRatingKey)?.label ?? 'Blitz';
 
   return (
-    <div className="min-w-0 px-2 sm:px-0" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+    <div
+      className="min-w-0 px-2 sm:px-0"
+      style={{ display: 'flex', flexDirection: 'column', gap: 24, opacity: loading ? 0.6 : 1, transition: 'opacity 0.15s' }}
+    >
       {/* ── Page header: one compact row ── */}
       <div
         className="flex flex-wrap items-center gap-x-4 gap-y-2"

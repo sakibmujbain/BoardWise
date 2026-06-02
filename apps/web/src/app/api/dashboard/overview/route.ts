@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, games } from '@chess/db';
 import { eq, and, gte, lte, desc, sql, SQL } from 'drizzle-orm';
+import { getCached } from '@/lib/cache';
 
 function buildConditions(userId: string, params: URLSearchParams): SQL[] {
   const conditions: SQL[] = [eq(games.userId, userId)];
@@ -22,6 +23,16 @@ export async function GET(request: NextRequest) {
 
     const params = request.nextUrl.searchParams;
     const userId = session.user.id;
+    const cacheKey = `dashboard:overview:${userId}:${params.toString()}`;
+    const cached = await getCached(cacheKey, 300, () => computeOverview(userId, params));
+    return NextResponse.json(cached);
+  } catch (err) {
+    console.error('Dashboard overview error:', err);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+async function computeOverview(userId: string, params: URLSearchParams) {
     const where = and(...buildConditions(userId, params));
 
     // W/D/L counts
@@ -101,7 +112,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json({
+    return {
       ratings,
       totalGames,
       wins,
@@ -112,9 +123,5 @@ export async function GET(request: NextRequest) {
       recentForm: { wins: recentWins, draws: recentDraws, losses: recentLosses },
       recentGameResults,
       currentStreak: { count: currentStreak, type: streakType },
-    });
-  } catch (err) {
-    console.error('Dashboard overview error:', err);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
-  }
+    };
 }
