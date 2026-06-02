@@ -52,6 +52,7 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState<WarRoomTab>('brief');
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set());
+  const [expandedOpening, setExpandedOpening] = useState<number | null>(null);
 
   useEffect(() => {
     if (initialPlan) setPlan(initialPlan as unknown as BattlePlan);
@@ -307,50 +308,79 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
               </div>
             )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              {/* Play */}
-              <div style={{ background: 'rgba(34,197,94,0.05)', border: '1px solid rgba(34,197,94,0.18)', borderRadius: 14, padding: '16px 18px' }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#22c55e', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Target size={13} /> Play These
-                </div>
-                {(plan.openingsToPlay ?? []).map((o, i) => (
-                  <div key={i} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: i < (plan.openingsToPlay ?? []).length - 1 ? '1px solid rgba(34,197,94,0.1)' : 'none' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}>
-                      <span style={{ fontSize: 14, fontWeight: 700, color: '#86efac' }}>{o.name}</span>
-                      {(o.moves?.length ?? 0) > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('openings')}
-                          style={{
-                            fontSize: 10, padding: '2px 8px', borderRadius: 99, fontWeight: 600,
-                            background: 'rgba(34,197,94,0.12)', color: '#22c55e',
-                            border: '1px solid rgba(34,197,94,0.25)', cursor: 'pointer', fontFamily: 'inherit',
-                          }}
-                        >
-                          Study →
-                        </button>
-                      )}
-                    </div>
-                    <p style={{ fontSize: 12, color: '#86efac', opacity: 0.7, lineHeight: 1.55, margin: 0 }}>{o.reason}</p>
-                    {o.criticalMoveRange && (
-                      <div style={{ fontSize: 11, color: '#fbbf24', marginTop: 5 }}>⚡ {o.criticalMoveRange}</div>
+            {/* Openings accordion */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {[
+                ...(plan.openingsToPlay ?? []).map((o) => ({ ...o, variant: 'play' as const })),
+                ...(plan.openingsToAvoid ?? []).map((o) => ({ ...o, variant: 'avoid' as const })),
+              ].map((o, i) => {
+                const isPlay = o.variant === 'play';
+                const isOpen = expandedOpening === i;
+                return (
+                  <div key={i} style={{
+                    borderRadius: 12,
+                    border: `1px solid ${isOpen ? (isPlay ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)') : 'rgba(255,255,255,0.08)'}`,
+                    background: isOpen ? (isPlay ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)') : 'rgba(255,255,255,0.02)',
+                    overflow: 'hidden',
+                    transition: 'border-color 0.15s, background 0.15s',
+                  }}>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedOpening(isOpen ? null : i)}
+                      style={{
+                        width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+                        padding: '11px 14px', cursor: 'pointer', background: 'none',
+                        border: 'none', fontFamily: 'inherit', textAlign: 'left',
+                      }}
+                    >
+                      {isPlay
+                        ? <Target size={13} style={{ color: '#22c55e', flexShrink: 0 }} />
+                        : <Shield size={13} style={{ color: '#ef4444', flexShrink: 0 }} />}
+                      <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: isPlay ? '#86efac' : '#fca5a5', lineHeight: 1.3 }}>
+                        {o.name}
+                      </span>
+                      <span style={{
+                        fontSize: 9, fontWeight: 700, letterSpacing: '0.08em',
+                        padding: '2px 7px', borderRadius: 99, flexShrink: 0,
+                        background: isPlay ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
+                        color: isPlay ? '#22c55e' : '#ef4444',
+                      }}>
+                        {isPlay ? 'PLAY' : 'AVOID'}
+                      </span>
+                      <ChevronRight size={14} style={{
+                        color: '#86efac', opacity: 0.4, flexShrink: 0,
+                        transform: isOpen ? 'rotate(90deg)' : 'none',
+                        transition: 'transform 0.15s',
+                      }} />
+                    </button>
+                    {isOpen && (
+                      <div style={{ padding: '0 14px 14px 37px' }}>
+                        <p style={{ fontSize: 12, color: '#86efac', opacity: 0.75, lineHeight: 1.6, margin: '0 0 10px 0' }}>
+                          {o.reason}
+                        </p>
+                        {isPlay && (o as typeof o & { criticalMoveRange?: string }).criticalMoveRange && (
+                          <div style={{ fontSize: 11, color: '#fbbf24', marginBottom: 10 }}>
+                            ⚡ {(o as typeof o & { criticalMoveRange?: string }).criticalMoveRange}
+                          </div>
+                        )}
+                        {isPlay && ((o as typeof o & { moves?: string[] }).moves?.length ?? 0) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('openings')}
+                            style={{
+                              fontSize: 11, padding: '5px 12px', borderRadius: 99, fontWeight: 600,
+                              background: 'rgba(34,197,94,0.15)', color: '#22c55e',
+                              border: '1px solid rgba(34,197,94,0.3)', cursor: 'pointer', fontFamily: 'inherit',
+                            }}
+                          >
+                            Study in Opening Lab →
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
-                ))}
-              </div>
-
-              {/* Avoid */}
-              <div style={{ background: 'rgba(239,68,68,0.05)', border: '1px solid rgba(239,68,68,0.18)', borderRadius: 14, padding: '16px 18px' }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.12em', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Shield size={13} /> Avoid These
-                </div>
-                {(plan.openingsToAvoid ?? []).map((o, i) => (
-                  <div key={i} style={{ marginBottom: 12, paddingBottom: 12, borderBottom: i < (plan.openingsToAvoid ?? []).length - 1 ? '1px solid rgba(239,68,68,0.1)' : 'none' }}>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: '#fca5a5', marginBottom: 5 }}>{o.name}</div>
-                    <p style={{ fontSize: 12, color: '#86efac', opacity: 0.7, lineHeight: 1.55, margin: 0 }}>{o.reason}</p>
-                  </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
 
             {/* Tactical targets */}
