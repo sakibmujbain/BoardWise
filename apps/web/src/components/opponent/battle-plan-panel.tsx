@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Sparkles, RefreshCw, AlertTriangle, Target, Shield, Zap, Compass, Brain, BookOpen, MessageSquare, ChevronRight, CheckSquare } from 'lucide-react';
+import { Sparkles, RefreshCw, AlertTriangle, Target, Shield, Zap, Compass, Brain, BookOpen, MessageSquare, ChevronRight, CheckSquare, Key } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { GeminiKeyPrompt } from '@/components/gemini-key-prompt';
 import { geminiRequestHeaders } from '@/lib/gemini-user-key';
@@ -56,6 +56,7 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set());
   const [expandedOpening, setExpandedOpening] = useState<number | null>(null);
   const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [showKeySettings, setShowKeySettings] = useState(false);
 
   useEffect(() => {
     if (initialPlan) setPlan(initialPlan as unknown as BattlePlan);
@@ -76,7 +77,10 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.error === 'quota_exceeded') { setQuotaExceeded(true); return; }
+        if (data.error === 'quota_exceeded' || data.error === 'No AI provider configured') {
+          setQuotaExceeded(true);
+          return;
+        }
         throw new Error(data.error ?? 'Failed to generate');
       }
       const next = data.battlePlan as BattlePlan;
@@ -136,7 +140,7 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
               Run Stockfish first for deeper insights & position drills
             </div>
           )}
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
             <button
               type="button"
               onClick={generate}
@@ -152,11 +156,22 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
               <Sparkles size={18} />
               Generate War Room
             </button>
+            <button
+              type="button"
+              onClick={() => setShowKeySettings((v) => !v)}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 6,
+                background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
+                fontSize: 12, color: '#86efac', opacity: 0.5, padding: '2px 8px',
+              }}
+            >
+              <Key size={12} /> Use your own API key
+            </button>
           </div>
           {error && <p style={{ marginTop: 16, fontSize: 13, color: '#ef4444' }}>{error}</p>}
-          {quotaExceeded && (
+          {(quotaExceeded || showKeySettings) && (
             <div style={{ marginTop: 20, textAlign: 'left' }}>
-              <GeminiKeyPrompt onSave={generate} />
+              <GeminiKeyPrompt onSave={() => { setShowKeySettings(false); setQuotaExceeded(false); generate(); }} />
             </div>
           )}
 
@@ -230,19 +245,42 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={generate}
-          disabled={loading}
-          style={{
-            display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 10,
-            background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(34,197,94,0.2)',
-            color: '#86efac', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-          }}
-        >
-          <RefreshCw size={13} /> Regenerate
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setShowKeySettings((v) => !v)}
+            title="Use your own API key"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 5, padding: '7px 10px', borderRadius: 10,
+              background: showKeySettings ? 'rgba(234,179,8,0.12)' : 'rgba(255,255,255,0.04)',
+              border: `1px solid ${showKeySettings ? 'rgba(234,179,8,0.35)' : 'rgba(255,255,255,0.1)'}`,
+              color: showKeySettings ? '#fbbf24' : '#86efac', fontSize: 12, fontWeight: 600,
+              cursor: 'pointer', fontFamily: 'inherit', opacity: showKeySettings ? 1 : 0.6,
+            }}
+          >
+            <Key size={12} />
+          </button>
+          <button
+            type="button"
+            onClick={generate}
+            disabled={loading}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 10,
+              background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(34,197,94,0.2)',
+              color: '#86efac', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+            }}
+          >
+            <RefreshCw size={13} /> Regenerate
+          </button>
+        </div>
       </div>
+
+      {/* Key settings panel (shown when key icon clicked or quota hit) */}
+      {(showKeySettings || quotaExceeded) && (
+        <div style={{ padding: '0 20px 16px', border: '1px solid rgba(34,197,94,0.15)', borderTop: 'none', background: 'rgba(255,255,255,0.01)' }}>
+          <GeminiKeyPrompt onSave={() => { setShowKeySettings(false); setQuotaExceeded(false); generate(); }} />
+        </div>
+      )}
 
       {/* Tab bar */}
       <div style={{
@@ -487,10 +525,6 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
               </div>
             )}
           </div>
-        )}
-
-        {quotaExceeded && activeTab === 'brief' && (
-          <GeminiKeyPrompt onSave={generate} />
         )}
 
         {/* ── OPENING LAB ── */}
