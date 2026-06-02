@@ -11,6 +11,13 @@ import { heartbeatQueue } from './lib/queues';
 
 console.log('[worker] Starting BoardWise Worker...');
 
+// Shared tuning — reduces idle Redis polling and stall-check overhead.
+const STALLED_INTERVAL = 5 * 60 * 1000;  // check stalled jobs every 5 min (default: 30s)
+const DRAIN_DELAY      = 5_000;           // wait 5s when queue is empty (reduces idle BRPOP loops)
+
+// Auto-remove completed/failed jobs so Redis doesn't accumulate job data.
+const JOB_RETENTION = { removeOnComplete: { count: 20 }, removeOnFail: { count: 10 } };
+
 const syncWorker = new Worker(
   QUEUE_NAMES.SYNC,
   async (job) => {
@@ -30,6 +37,8 @@ const syncWorker = new Worker(
     connection: createRedisConnection(),
     concurrency: 2,
     limiter: { max: 1, duration: 1000 },
+    stalledInterval: STALLED_INTERVAL,
+    drainDelay: DRAIN_DELAY,
   },
 );
 
@@ -47,9 +56,9 @@ const analysisWorker = new Worker(
   {
     connection: createRedisConnection(),
     concurrency: 1,
-    // Analysis can take up to 210s — lock must outlast the job or another worker
-    // will pick it up mid-run and execute it twice. 300s gives a comfortable margin.
     lockDuration: 300_000,
+    stalledInterval: STALLED_INTERVAL,
+    drainDelay: DRAIN_DELAY,
   },
 );
 
@@ -61,7 +70,12 @@ const opponentWorker = new Worker(
     }
     console.warn(`[worker] Unknown opponent job: ${job.name}`);
   },
-  { connection: createRedisConnection(), concurrency: 1 },
+  {
+    connection: createRedisConnection(),
+    concurrency: 1,
+    stalledInterval: STALLED_INTERVAL,
+    drainDelay: DRAIN_DELAY,
+  },
 );
 
 const heartbeatWorker = new Worker(
@@ -69,14 +83,20 @@ const heartbeatWorker = new Worker(
   async (job) => {
     if (job.name === JOB_TYPES.HEARTBEAT) return handleHeartbeat();
   },
-  { connection: createRedisConnection(), concurrency: 1 },
+  {
+    connection: createRedisConnection(),
+    concurrency: 1,
+    stalledInterval: STALLED_INTERVAL,
+    drainDelay: DRAIN_DELAY,
+  },
 );
 
-// Ping the analysis service every 25 minutes to prevent HF Spaces from sleeping.
+// Reduced from 25 min → 45 min. HF Spaces sleep after ~1h of inactivity so
+// 45 min keeps the analysis service warm with half as many heartbeat jobs.
 heartbeatQueue.add(
   JOB_TYPES.HEARTBEAT,
   {},
-  { repeat: { every: 25 * 60 * 1000 }, jobId: 'hf-keepalive' },
+  { repeat: { every: 45 * 60 * 1000 }, jobId: 'hf-keepalive', ...JOB_RETENTION },
 ).catch((err: unknown) => console.error('[heartbeat] Failed to register repeat job:', err));
 
 syncWorker.on('completed', (job) => {

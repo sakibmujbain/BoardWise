@@ -3,22 +3,14 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, games } from '@chess/db';
 import { eq, and } from 'drizzle-orm';
-import { getRedis } from '@/lib/redis';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL ?? 'http://localhost:8000';
-const DEEP_DAILY_LIMIT = 10; // deep analyses per user per day
+const DEEP_DAILY_LIMIT = 10;
 
 async function checkDeepRateLimit(userId: string): Promise<{ allowed: boolean; remaining: number }> {
-  try {
-    const redis = getRedis();
-    const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
-    const key = `deep_analysis:${userId}:${today}`;
-    const count = await redis.incr(key);
-    if (count === 1) await redis.expire(key, 86400); // TTL = 24 hours
-    return { allowed: count <= DEEP_DAILY_LIMIT, remaining: Math.max(0, DEEP_DAILY_LIMIT - count) };
-  } catch {
-    return { allowed: false, remaining: 0 }; // fail closed
-  }
+  const today = new Date().toISOString().slice(0, 10);
+  return checkRateLimit(`deep_analysis:${userId}:${today}`, DEEP_DAILY_LIMIT, 86400);
 }
 
 export async function POST(

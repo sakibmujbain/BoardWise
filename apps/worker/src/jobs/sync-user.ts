@@ -184,7 +184,7 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
       await analysisQueue.add(
         JOB_TYPES.ANALYZE_GAME_FAST,
         { gameId: g.id, mode: 'fast' as const },
-        { attempts: 3, backoff: { type: 'exponential', delay: 5000 } },
+        { attempts: 3, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: { count: 20 }, removeOnFail: { count: 10 } },
       );
     }
 
@@ -210,7 +210,7 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
       await syncQueue.add(
         JOB_TYPES.SYNC_HISTORY,
         { userId, username },
-        { attempts: 2, backoff: { type: 'exponential', delay: 10_000 } },
+        { attempts: 2, backoff: { type: 'exponential', delay: 10_000 }, removeOnComplete: { count: 5 }, removeOnFail: { count: 5 } },
       );
       console.log(`[sync] Queued historical backfill for ${username}`);
     }

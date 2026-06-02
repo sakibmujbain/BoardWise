@@ -114,7 +114,7 @@ export async function POST(
     await queue.add(
       JOB_TYPES.ANALYZE_OPPONENT,
       { username: uname, platform: 'chesscom', requestedByUserId: userId, gameCount: GAME_COUNT },
-      { attempts: 2, backoff: { type: 'exponential', delay: 5000 } },
+      { attempts: 2, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: { count: 10 }, removeOnFail: { count: 5 } },
     );
 
     await redis.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');

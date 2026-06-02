@@ -34,6 +34,8 @@ export async function POST() {
         attempts: 3,
         backoff: { type: 'exponential', delay: 10000 },
         jobId: `sync-${session.user.id}-${Date.now()}`,
+        removeOnComplete: { count: 5 },
+        removeOnFail: { count: 5 },
       },
     );
 
