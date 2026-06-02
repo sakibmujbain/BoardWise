@@ -69,9 +69,9 @@ export default function OpponentPage() {
         throw new Error(err.error ?? 'Failed to load opponent');
       }
       const profile = await profileRes.json();
-      const status = await statusRes.json();
+      const status = statusRes.ok ? await statusRes.json() : null;
       setData(profile);
-      setAnalyzeStatus(status);
+      if (status) setAnalyzeStatus(status);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to load');
     } finally {

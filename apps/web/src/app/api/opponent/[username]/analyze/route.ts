@@ -134,29 +134,39 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ username: string }> },
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { username } = await params;
-  const uname = username.toLowerCase();
+    const { username } = await params;
+    const uname = username.toLowerCase();
+    const userId = session.user.id;
 
-  const rows = await db.execute(sql`
-    SELECT stockfish_status, stockfish_games_analyzed, last_stockfish_at, stockfish_error
-    FROM opponent_profiles
-    WHERE platform = 'chesscom' AND lower(username) = ${uname}
-  `);
-  const profile = (rows as unknown as Array<Record<string, unknown>>)[0] ?? null;
+    const rows = await db.execute(sql`
+      SELECT stockfish_status, stockfish_games_analyzed, last_stockfish_at, stockfish_error
+      FROM opponent_profiles
+      WHERE platform = 'chesscom' AND lower(username) = ${uname}
+    `);
+    const profile = (rows as unknown as Array<Record<string, unknown>>)[0] ?? null;
 
-  const redis = getRedis();
-  const userId = session.user.id;
-  const dailyCountRaw = await redis.get(dailyKey(userId));
-  const remaining = DAILY_LIMIT - parseInt(dailyCountRaw ?? '0', 10);
+    const dailyCountRaw = await getRedis().get(dailyKey(userId)).catch(() => null);
+    const remaining = DAILY_LIMIT - parseInt(dailyCountRaw ?? '0', 10);
 
-  return NextResponse.json({
-    status: profile?.stockfish_status ?? 'none',
-    gamesAnalyzed: profile?.stockfish_games_analyzed ?? 0,
-    lastAnalyzedAt: profile?.last_stockfish_at ?? null,
-    error: profile?.stockfish_error ?? null,
-    dailyRemaining: Math.max(0, remaining),
-  });
+    return NextResponse.json({
+      status: profile?.stockfish_status ?? 'none',
+      gamesAnalyzed: profile?.stockfish_games_analyzed ?? 0,
+      lastAnalyzedAt: profile?.last_stockfish_at ?? null,
+      error: profile?.stockfish_error ?? null,
+      dailyRemaining: Math.max(0, remaining),
+    });
+  } catch (err) {
+    console.error('[opponent-analyze GET]', err);
+    return NextResponse.json({
+      status: 'none',
+      gamesAnalyzed: 0,
+      lastAnalyzedAt: null,
+      error: null,
+      dailyRemaining: DAILY_LIMIT,
+    });
+  }
 }
