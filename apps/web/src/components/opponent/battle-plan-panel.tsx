@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { Sparkles, RefreshCw, AlertTriangle, Target, Shield, Zap, Compass, Brain, BookOpen, MessageSquare, ChevronRight, CheckSquare } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import { GeminiKeyPrompt } from '@/components/gemini-key-prompt';
+import { geminiRequestHeaders } from '@/lib/gemini-user-key';
 
 // Lazy load the heavy components
 const OpeningLab = dynamic(() => import('./opening-lab').then((m) => ({ default: m.OpeningLab })), { ssr: false });
@@ -53,6 +55,7 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
   const [activeTab, setActiveTab] = useState<WarRoomTab>('brief');
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set());
   const [expandedOpening, setExpandedOpening] = useState<number | null>(null);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   useEffect(() => {
     if (initialPlan) setPlan(initialPlan as unknown as BattlePlan);
@@ -66,10 +69,16 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
   async function generate() {
     setLoading(true);
     setError('');
+    setQuotaExceeded(false);
     try {
-      const res = await fetch(`/api/opponent/${encodeURIComponent(username)}/battle-plan`);
+      const res = await fetch(`/api/opponent/${encodeURIComponent(username)}/battle-plan`, {
+        headers: geminiRequestHeaders(),
+      });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Failed to generate');
+      if (!res.ok) {
+        if (data.error === 'quota_exceeded') { setQuotaExceeded(true); return; }
+        throw new Error(data.error ?? 'Failed to generate');
+      }
       const next = data.battlePlan as BattlePlan;
       const drillPositions = (data.blunderPositions as BlunderPosition[]) ?? [];
       setPlan(next);
@@ -145,6 +154,11 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
             </button>
           </div>
           {error && <p style={{ marginTop: 16, fontSize: 13, color: '#ef4444' }}>{error}</p>}
+          {quotaExceeded && (
+            <div style={{ marginTop: 20, textAlign: 'left' }}>
+              <GeminiKeyPrompt onSave={generate} />
+            </div>
+          )}
 
           {/* Feature preview */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginTop: 32, maxWidth: 480, margin: '32px auto 0' }}>
@@ -473,6 +487,10 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
               </div>
             )}
           </div>
+        )}
+
+        {quotaExceeded && activeTab === 'brief' && (
+          <GeminiKeyPrompt onSave={generate} />
         )}
 
         {/* ── OPENING LAB ── */}

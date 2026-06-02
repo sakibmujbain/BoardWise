@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { BookmarkIcon, Bookmark, ChevronDown, ChevronUp } from 'lucide-react';
+import { GeminiKeyPrompt } from '@/components/gemini-key-prompt';
+import { geminiRequestHeaders } from '@/lib/gemini-user-key';
 
 export type CoachPersona = 'tactical' | 'opening' | 'positional' | 'full';
 
@@ -115,6 +117,7 @@ export function CoachChat({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
   const [bookmarksOpen, setBookmarksOpen] = useState(false);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const streamBufferRef = useRef('');
@@ -144,7 +147,7 @@ export function CoachChat({
       try {
         const res = await fetch(`/api/games/${gameId}/coach`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...geminiRequestHeaders() },
           body: JSON.stringify({
             messages: requestMessages,
             persona: persona ?? 'full',
@@ -155,6 +158,12 @@ export function CoachChat({
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
+          if ((err as { error?: string }).error === 'quota_exceeded') {
+            setQuotaExceeded(true);
+            setMessages((m) => m.slice(0, -1)); // undo user message
+            setLoading(false);
+            return;
+          }
           throw new Error((err as { error?: string }).error ?? `HTTP ${res.status}`);
         }
 
@@ -364,8 +373,15 @@ export function CoachChat({
         <div ref={bottomRef} />
       </div>
 
+      {/* Quota prompt */}
+      {quotaExceeded && (
+        <div className="p-3 border-t border-border">
+          <GeminiKeyPrompt onSave={() => setQuotaExceeded(false)} />
+        </div>
+      )}
+
       {/* Input */}
-      <form onSubmit={handleSubmit} className="p-2 border-t border-border">
+      <form onSubmit={handleSubmit} className={`p-2 ${quotaExceeded ? '' : 'border-t border-border'}`}>
         <div className="flex gap-2">
           <input
             type="text"

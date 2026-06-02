@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { Send, Bot, User, Sparkles, RotateCcw } from 'lucide-react';
+import { GeminiKeyPrompt } from '@/components/gemini-key-prompt';
+import { geminiRequestHeaders } from '@/lib/gemini-user-key';
 
 interface Message {
   role: 'user' | 'model';
@@ -27,6 +29,7 @@ export function PrepChat({ username, battlePlan }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -54,7 +57,7 @@ export function PrepChat({ username, battlePlan }: Props) {
     try {
       const res = await fetch(`/api/opponent/${encodeURIComponent(username)}/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...geminiRequestHeaders() },
         body: JSON.stringify({
           messages: newMessages.map((m) => ({ role: m.role, content: m.content })),
           battlePlan,
@@ -64,6 +67,12 @@ export function PrepChat({ username, battlePlan }: Props) {
 
       if (!res.ok) {
         const err = await res.json();
+        if (err.error === 'quota_exceeded') {
+          setQuotaExceeded(true);
+          setMessages((prev) => prev.slice(0, -1)); // remove placeholder
+          setStreaming(false);
+          return;
+        }
         throw new Error(err.error ?? 'Failed to get response');
       }
 
@@ -308,10 +317,17 @@ export function PrepChat({ username, battlePlan }: Props) {
         <div ref={bottomRef} />
       </div>
 
+      {/* Quota prompt */}
+      {quotaExceeded && (
+        <div style={{ padding: '12px 16px', borderTop: '1px solid rgba(34,197,94,0.08)' }}>
+          <GeminiKeyPrompt onSave={() => setQuotaExceeded(false)} />
+        </div>
+      )}
+
       {/* Input */}
       <div style={{
         padding: '12px 16px',
-        borderTop: '1px solid rgba(34,197,94,0.08)',
+        borderTop: quotaExceeded ? 'none' : '1px solid rgba(34,197,94,0.08)',
         background: 'rgba(0,0,0,0.15)',
       }}>
         <form
