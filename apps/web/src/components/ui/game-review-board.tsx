@@ -77,25 +77,49 @@ function EvalBar({ evalCp, isMate, mateIn }: { evalCp: number; isMate: boolean; 
 
   return (
     <div className="flex flex-col items-center w-7 select-none" style={{ height: '100%' }}>
-      {/* Eval label top (black side) */}
       <span className="text-[10px] font-bold text-white mb-0.5 min-h-[14px]">
         {!isWhiteUp ? label : ''}
       </span>
-      {/* Bar */}
       <div className="flex-1 w-full rounded overflow-hidden flex flex-col" style={{ minHeight: 0 }}>
-        <div
-          className="w-full bg-gray-900 transition-all duration-300"
-          style={{ height: `${blackPct}%` }}
-        />
-        <div
-          className="w-full bg-gray-100 transition-all duration-300"
-          style={{ height: `${whitePct}%` }}
-        />
+        <div className="w-full bg-gray-900 transition-all duration-300" style={{ height: `${blackPct}%` }} />
+        <div className="w-full bg-gray-100 transition-all duration-300" style={{ height: `${whitePct}%` }} />
       </div>
-      {/* Eval label bottom (white side) */}
       <span className="text-[10px] font-bold text-gray-900 dark:text-gray-100 mt-0.5 min-h-[14px]">
         {isWhiteUp ? label : ''}
       </span>
+    </div>
+  );
+}
+
+function HorizontalEvalBar({ evalCp, isMate, mateIn }: { evalCp: number; isMate: boolean; mateIn: number | null }) {
+  const whitePct = evalToWhitePercent(evalCp, isMate, mateIn);
+  const label = formatEval(evalCp, isMate, mateIn);
+  const isWhiteUp = evalCp >= 0 && !(isMate && mateIn !== null && mateIn < 0);
+
+  return (
+    <div className="w-full select-none">
+      {/* Bar */}
+      <div className="w-full h-2.5 rounded overflow-hidden flex flex-row">
+        {/* Black side — left */}
+        <div
+          className="h-full bg-gray-900 transition-all duration-300"
+          style={{ width: `${100 - whitePct}%` }}
+        />
+        {/* White side — right */}
+        <div
+          className="h-full bg-gray-100 transition-all duration-300"
+          style={{ width: `${whitePct}%` }}
+        />
+      </div>
+      {/* Labels */}
+      <div className="flex justify-between mt-0.5 px-0.5">
+        <span className="text-[10px] font-bold text-white leading-none">
+          {!isWhiteUp ? label : ''}
+        </span>
+        <span className="text-[10px] font-bold text-gray-300 leading-none">
+          {isWhiteUp ? label : ''}
+        </span>
+      </div>
     </div>
   );
 }
@@ -420,13 +444,18 @@ export function GameReviewBoard({
       <div className={cn('flex flex-col lg:flex-row gap-3 items-stretch', size === 'large' ? 'lg:min-h-[560px]' : 'lg:min-h-[420px]')}>
         {/* Eval bar + Board column */}
         <div className="flex gap-2 items-stretch flex-shrink-0 justify-center lg:justify-start">
-          {/* Vertical eval bar */}
-          <div style={{ height: blockHeight }} className="block">
+          {/* Vertical eval bar — desktop only */}
+          <div style={{ height: blockHeight }} className="hidden lg:block">
             <EvalBar evalCp={pos.evalCp} isMate={pos.isMate} mateIn={pos.mateIn} />
           </div>
 
           {/* Board — fluid width on small screens, fixed on larger */}
           <div className="flex flex-col gap-2 w-full max-w-[min(100vw-2rem,380px)] lg:max-w-[380px] shrink-0 mx-auto lg:mx-0" style={size === 'large' ? { maxWidth: 'min(100vw - 2rem, 520px)' } : undefined}>
+            {/* Horizontal eval bar — mobile only */}
+            <div className="block lg:hidden">
+              <HorizontalEvalBar evalCp={pos.evalCp} isMate={pos.isMate} mateIn={pos.mateIn} />
+            </div>
+
             {/* Classification badge above board */}
             <div className="h-6 flex items-center justify-center">
               {classConf ? (
