@@ -161,8 +161,11 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
               onClick={() => setShowKeySettings((v) => !v)}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 6,
-                background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
-                fontSize: 12, color: '#86efac', opacity: 0.5, padding: '2px 8px',
+                padding: '7px 16px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+                border: `1px solid ${showKeySettings ? 'rgba(134,239,172,0.5)' : 'rgba(134,239,172,0.25)'}`,
+                background: showKeySettings ? 'rgba(134,239,172,0.08)' : 'transparent',
+                color: '#86efac', cursor: 'pointer', fontFamily: 'inherit',
+                transition: 'all 0.15s',
               }}
             >
               <Key size={12} /> Use your own API key
@@ -171,7 +174,10 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
           {error && <p style={{ marginTop: 16, fontSize: 13, color: '#ef4444' }}>{error}</p>}
           {(quotaExceeded || showKeySettings) && (
             <div style={{ marginTop: 20, textAlign: 'left' }}>
-              <GeminiKeyPrompt onSave={() => { setShowKeySettings(false); setQuotaExceeded(false); generate(); }} />
+              <GeminiKeyPrompt
+                settingsMode={showKeySettings && !quotaExceeded}
+                onSave={() => { setShowKeySettings(false); setQuotaExceeded(false); generate(); }}
+              />
             </div>
           )}
 
@@ -278,7 +284,10 @@ export function BattlePlanPanel({ username, stockfishReady, initialPlan = null, 
       {/* Key settings panel (shown when key icon clicked or quota hit) */}
       {(showKeySettings || quotaExceeded) && (
         <div style={{ padding: '0 20px 16px', border: '1px solid rgba(34,197,94,0.15)', borderTop: 'none', background: 'rgba(255,255,255,0.01)' }}>
-          <GeminiKeyPrompt onSave={() => { setShowKeySettings(false); setQuotaExceeded(false); generate(); }} />
+          <GeminiKeyPrompt
+            settingsMode={showKeySettings && !quotaExceeded}
+            onSave={() => { setShowKeySettings(false); setQuotaExceeded(false); generate(); }}
+          />
         </div>
       )}
 

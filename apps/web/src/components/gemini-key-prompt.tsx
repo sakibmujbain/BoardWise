@@ -121,8 +121,16 @@ export function GeminiKeyPrompt({ onSave, settingsMode = false }: Props) {
         </div>
       )}
       {settingsMode && (
-        <div style={{ fontSize: 12, fontWeight: 700, color: '#86efac', opacity: 0.5, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-          Custom AI Provider
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Key size={14} style={{ color: '#86efac', opacity: 0.6 }} />
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#f0fdf4', marginBottom: 2 }}>
+              Use your own API key
+            </div>
+            <div style={{ fontSize: 11, color: '#86efac', opacity: 0.55, lineHeight: 1.5 }}>
+              Stays in this browser tab only — never stored on our servers.
+            </div>
+          </div>
         </div>
       )}
 
