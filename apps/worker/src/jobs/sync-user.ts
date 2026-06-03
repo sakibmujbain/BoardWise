@@ -7,10 +7,7 @@ import {
   type ChesscomGame,
 } from '@chess/shared';
 import { chesscomClient } from '../lib/chesscom-client';
-import { analysisQueue, syncQueue, type SyncUserJobData } from '../lib/queues';
-
-// Max games to auto-analyze per sync. Most recent are prioritized.
-const AUTO_ANALYSIS_CAP = 50;
+import { syncQueue, type SyncUserJobData } from '../lib/queues';
 
 // Archives fetched on first sync (most recent N months only).
 const INITIAL_SYNC_MONTHS = 6;
@@ -145,9 +142,6 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
     let totalNew = 0;
     const archivesTotal = archivesToFetch.length;
 
-    // Collect new game IDs+dates; analysis is queued after loop (most recent first, capped)
-    const newGames: Array<{ id: string; endTime: Date }> = [];
-
     for (let archiveIdx = 0; archiveIdx < archivesToFetch.length; archiveIdx++) {
       const archiveUrl = archivesToFetch[archiveIdx]!;
       await job.updateProgress({ archivesProcessed: archiveIdx, archivesTotal, gamesProcessed: totalFetched });
@@ -166,31 +160,12 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
           .onConflictDoNothing({ target: [games.userId, games.platformGameId] })
           .returning({ id: games.id });
 
-        if (inserted) {
-          totalNew++;
-          newGames.push({ id: inserted.id, endTime: gameData.endTime });
-        }
+        if (inserted) totalNew++;
       }
     }
 
     await job.updateProgress({ archivesProcessed: archivesTotal, archivesTotal, gamesProcessed: totalFetched });
-
-    // Queue analysis for the most recent games only (newest first, capped at AUTO_ANALYSIS_CAP)
-    const toAnalyze = newGames
-      .sort((a, b) => b.endTime.getTime() - a.endTime.getTime())
-      .slice(0, AUTO_ANALYSIS_CAP);
-
-    for (const g of toAnalyze) {
-      await analysisQueue.add(
-        JOB_TYPES.ANALYZE_GAME_FAST,
-        { gameId: g.id, mode: 'fast' as const },
-        { attempts: 3, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: { count: 20 }, removeOnFail: { count: 10 } },
-      );
-    }
-
-    if (toAnalyze.length > 0) {
-      console.log(`[sync] Queued fast analysis for ${toAnalyze.length}/${totalNew} new games (most recent first)`);
-    }
+    // Analysis is on-demand: triggered when the user opens a game for review.
 
     await db
       .update(chessAccounts)
