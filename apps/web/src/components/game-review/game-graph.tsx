@@ -2,8 +2,8 @@
 
 import { useMemo } from 'react';
 import {
-  AreaChart, Area, XAxis, YAxis, Tooltip,
-  ReferenceLine, ResponsiveContainer,
+  AreaChart, Area, XAxis, ReferenceLine,
+  ResponsiveContainer, Tooltip,
 } from 'recharts';
 
 interface Props {
@@ -11,30 +11,29 @@ interface Props {
   onPlyClick?: (ply: number) => void;
 }
 
-// Convert eval to a 0-1 white advantage percentage for display
-function evalToAdv(cp: number): number {
-  const capped = Math.max(-1500, Math.min(1500, cp));
-  return 50 + (capped / 1500) * 50;
-}
-
 export function GameGraph({ data, onPlyClick }: Props) {
   const chartData = useMemo(() =>
-    data.map((d) => ({
-      ply:   d.ply,
-      move:  Math.ceil(d.ply / 2),
-      adv:   evalToAdv(d.evalCp),
-      evalCp: d.evalCp,
-      isMate: d.isMate,
-    })),
+    data.map((d) => {
+      // Normalise to [-1, 1] for display, capped at ±1500 cp
+      const capped = Math.max(-1500, Math.min(1500, d.evalCp));
+      return {
+        ply:    d.ply,
+        move:   Math.ceil(d.ply / 2),
+        eval:   parseFloat((capped / 100).toFixed(2)),
+        evalCp: d.evalCp,
+        isMate: d.isMate,
+      };
+    }),
     [data],
   );
 
   return (
-    <div style={{ width: '100%', height: 140 }}>
+    // Explicit pixel height — ResponsiveContainer needs the parent to have one
+    <div style={{ width: '100%', height: 100 }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={chartData}
-          margin={{ top: 4, right: 4, bottom: 0, left: -24 }}
+          margin={{ top: 4, right: 4, bottom: 0, left: -30 }}
           onClick={(e) => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const ply = (e as any)?.activePayload?.[0]?.payload?.ply;
@@ -43,67 +42,52 @@ export function GameGraph({ data, onPlyClick }: Props) {
           style={{ cursor: onPlyClick ? 'pointer' : 'default' }}
         >
           <defs>
-            <linearGradient id="whiteAdv" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#f0fdf4" stopOpacity={0.9} />
-              <stop offset="100%" stopColor="#f0fdf4" stopOpacity={0.1} />
-            </linearGradient>
-            <linearGradient id="blackAdv" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1e293b" stopOpacity={0.95} />
-              <stop offset="100%" stopColor="#1e293b" stopOpacity={0.3} />
+            <linearGradient id="evalGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%"  stopColor="#f1f5f9" stopOpacity={0.8} />
+              <stop offset="50%" stopColor="#94a3b8" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="#1e293b" stopOpacity={0.8} />
             </linearGradient>
           </defs>
 
-          <XAxis dataKey="move" tick={{ fontSize: 9, fill: '#86efac', opacity: 0.4 }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-          <YAxis domain={[0, 100]} hide />
+          <XAxis
+            dataKey="move"
+            tick={{ fontSize: 9, fill: '#86efac', opacity: 0.4 }}
+            tickLine={false}
+            axisLine={false}
+            interval="preserveStartEnd"
+          />
 
-          <ReferenceLine y={50} stroke="rgba(134,239,172,0.2)" strokeDasharray="3 3" />
+          {/* Midline at 0 */}
+          <ReferenceLine y={0} stroke="rgba(134,239,172,0.25)" strokeDasharray="3 3" />
 
           <Tooltip
             content={({ active, payload, label }) => {
               if (!active || !payload?.length) return null;
-              const d = payload[0]?.payload as { evalCp: number; isMate: boolean };
-              const evalLabel = d?.isMate
-                ? (d.evalCp > 0 ? 'Mate (W)' : 'Mate (B)')
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const d = (payload[0] as any)?.payload as { evalCp: number; isMate: boolean };
+              const txt = d?.isMate
+                ? (d.evalCp > 0 ? 'White mates' : 'Black mates')
                 : `${d?.evalCp > 0 ? '+' : ''}${((d?.evalCp ?? 0) / 100).toFixed(1)}`;
               return (
-                <div style={{ background: '#0f172a', border: '1px solid rgba(34,197,94,0.25)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: '#f0fdf4' }}>
-                  <div style={{ color: '#86efac', opacity: 0.6, marginBottom: 2 }}>Move {label}</div>
-                  <div style={{ fontWeight: 700 }}>{evalLabel}</div>
+                <div style={{ background: '#0f172a', border: '1px solid rgba(34,197,94,0.3)', borderRadius: 6, padding: '5px 9px', fontSize: 11, color: '#f0fdf4' }}>
+                  <span style={{ color: '#86efac', opacity: 0.6 }}>Move {label} · </span>{txt}
                 </div>
               );
             }}
-            cursor={{ stroke: 'rgba(34,197,94,0.4)', strokeWidth: 1 }}
+            cursor={{ stroke: 'rgba(34,197,94,0.35)', strokeWidth: 1 }}
           />
 
-          {/* Black background fill (below 50) */}
           <Area
             type="monotone"
-            dataKey="adv"
-            stroke="none"
-            fill="#1e293b"
-            fillOpacity={0.85}
-            baseLine={0}
-            isAnimationActive={false}
-          />
-          {/* White fill (above 50) — we invert by drawing from 100 down */}
-          <Area
-            type="monotone"
-            dataKey="adv"
-            stroke="rgba(134,239,172,0.6)"
+            dataKey="eval"
+            stroke="rgba(241,245,249,0.5)"
             strokeWidth={1.5}
-            fill="url(#whiteAdv)"
+            fill="url(#evalGrad)"
             fillOpacity={1}
-            baseLine={50}
             isAnimationActive={false}
           />
         </AreaChart>
       </ResponsiveContainer>
-
-      {/* Legend */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, paddingInline: 4 }}>
-        <span style={{ fontSize: 10, color: '#86efac', opacity: 0.35 }}>⬛ Black advantage</span>
-        <span style={{ fontSize: 10, color: '#86efac', opacity: 0.35 }}>White advantage ⬜</span>
-      </div>
     </div>
   );
 }

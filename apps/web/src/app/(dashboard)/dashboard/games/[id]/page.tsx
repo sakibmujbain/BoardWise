@@ -5,7 +5,11 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { ChevronLeft, Loader2 } from 'lucide-react';
-import { GameGraph } from '@/components/game-review/game-graph';
+
+const GameGraph = dynamic(
+  () => import('@/components/game-review/game-graph').then((m) => ({ default: m.GameGraph })),
+  { ssr: false, loading: () => <div style={{ height: 100, background: 'rgba(255,255,255,0.03)' }} /> },
+);
 
 const Chessboard = dynamic(
   () => import('react-chessboard').then((m) => m.Chessboard),
@@ -279,12 +283,12 @@ export default function GameSummaryPage() {
         }}>
           {/* Mini game graph */}
           {data.analysisStatus === 'completed' && data.graph.length > 0 ? (
-            <div style={{ background: 'rgba(0,0,0,0.4)', padding: '12px 12px 4px', cursor: 'pointer' }}
+            <div style={{ background: 'rgba(0,0,0,0.4)', padding: '10px 10px 2px', cursor: 'pointer', height: 120 }}
                  onClick={() => router.push(`/dashboard/games/${gameId}/review`)}>
               <GameGraph data={data.graph} />
             </div>
           ) : (
-            <div style={{ height: 80, background: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ height: 120, background: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 11, color: '#86efac', opacity: 0.3 }}>Graph available after analysis</div>
             </div>
           )}
