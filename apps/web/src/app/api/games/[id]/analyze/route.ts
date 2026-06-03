@@ -3,19 +3,16 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, games } from '@chess/db';
 import { eq, and } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
+import { getAnalysisQueue } from '@/lib/queues';
+import { JOB_TYPES } from '@chess/shared';
 import { checkRateLimit } from '@/lib/rate-limit';
 
-const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL ?? 'http://localhost:8000';
 const DEEP_DAILY_LIMIT = 10;
-
-async function checkDeepRateLimit(userId: string): Promise<{ allowed: boolean; remaining: number }> {
-  const today = new Date().toISOString().slice(0, 10);
-  return checkRateLimit(`deep_analysis:${userId}:${today}`, DEEP_DAILY_LIMIT, 86400);
-}
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  { params }: { params: Promise<{ id: string }> },
 ) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -27,7 +24,7 @@ export async function POST(
   const { searchParams } = new URL(req.url);
   const deep = searchParams.get('mode') === 'deep';
 
-  // Verify ownership
+  // Verify ownership and PGN exists
   const [game] = await db
     .select({ id: games.id, pgn: games.pgn })
     .from(games)
@@ -39,39 +36,44 @@ export async function POST(
 
   // Rate-limit deep analyses
   if (deep) {
-    const { allowed, remaining } = await checkDeepRateLimit(userId);
+    const today = new Date().toISOString().slice(0, 10);
+    const { allowed, remaining } = await checkRateLimit(`deep_analysis:${userId}:${today}`, DEEP_DAILY_LIMIT, 86400);
     if (!allowed) {
       return NextResponse.json(
         { error: `Deep analysis limit reached (${DEEP_DAILY_LIMIT}/day). Try again tomorrow.` },
-        { status: 429 }
+        { status: 429 },
       );
     }
-    return callAnalysisService(id, true, remaining);
+    // Queue deep job via BullMQ — worker on HF processes it
+    await getAnalysisQueue().add(
+      JOB_TYPES.ANALYZE_GAME_DEEP,
+      { gameId: id, mode: 'deep' as const },
+      { attempts: 2, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: { count: 10 }, removeOnFail: { count: 5 } },
+    );
+    return NextResponse.json({ queued: true, mode: 'deep', deepRemaining: remaining });
   }
 
-  return callAnalysisService(id, false);
-}
+  // Check if analysis already exists or is in progress
+  const existingRows = await db.execute(sql`
+    SELECT status FROM analysis_jobs
+    WHERE game_id = ${id} AND mode = 'fast'
+    ORDER BY created_at DESC LIMIT 1
+  `);
+  const existing = (existingRows as unknown as Array<{ status: string }>)[0];
 
-async function callAnalysisService(gameId: string, deep: boolean, deepRemaining?: number): Promise<NextResponse> {
-  try {
-    const url = `${ANALYSIS_SERVICE_URL}/analyze/review/${gameId}${deep ? '?deep=true' : ''}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      signal: AbortSignal.timeout(deep ? 600_000 : 300_000),
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      return NextResponse.json(
-        { error: `Analysis service error: ${res.status}`, detail: text.slice(0, 200) },
-        { status: 502 }
-      );
-    }
-    const result = await res.json() as Record<string, unknown>;
-    const headers: Record<string, string> = {};
-    if (deepRemaining !== undefined) headers['X-Deep-Remaining'] = String(deepRemaining);
-    return NextResponse.json({ ...result, deep }, { headers });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    return NextResponse.json({ error: 'Analysis service unreachable', detail: message }, { status: 503 });
+  if (existing?.status === 'completed') {
+    return NextResponse.json({ queued: false, mode: 'fast', status: 'already_complete' });
   }
+  if (existing?.status === 'queued' || existing?.status === 'running') {
+    return NextResponse.json({ queued: false, mode: 'fast', status: 'in_progress' });
+  }
+
+  // Queue fast analysis via BullMQ — returns instantly, worker processes async
+  await getAnalysisQueue().add(
+    JOB_TYPES.ANALYZE_GAME_FAST,
+    { gameId: id, mode: 'fast' as const },
+    { attempts: 3, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: { count: 20 }, removeOnFail: { count: 10 } },
+  );
+
+  return NextResponse.json({ queued: true, mode: 'fast' });
 }
