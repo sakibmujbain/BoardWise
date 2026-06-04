@@ -208,8 +208,8 @@ export default function GameReviewPage() {
   const [data, setData] = useState<ReviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [analysisState, setAnalysisState] = useState<AnalysisState>('idle');
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analysisState] = useState<AnalysisState>('done');
+  const [analysisError] = useState<string | null>(null);
   const [reviewExpanded, setReviewExpanded] = useState(false);
   const [currentPly, setCurrentPly] = useState(0);
   const [chatArrows, setChatArrows] = useState<ChatArrow[]>([]);
@@ -218,8 +218,6 @@ export default function GameReviewPage() {
   const [coachVisible, setCoachVisible] = useState(true);
   const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
   const [whatIfQuestion, setWhatIfQuestion] = useState('');
-
-  const hasTriggered = useRef(false);
 
   useEffect(() => {
     if (data?.playerColor) setBoardOrientation(data.playerColor);
@@ -231,39 +229,19 @@ export default function GameReviewPage() {
     return r.json();
   }, [gameId]);
 
-  const triggerAnalysis = useCallback(async () => {
-    if (hasTriggered.current) return;
-    hasTriggered.current = true;
-    setAnalysisState('triggering');
-
-    const tDelay = setTimeout(() => setAnalysisState('analyzing'), 1500);
-    try {
-      const r = await fetch(`/api/games/${gameId}/analyze`, { method: 'POST' });
-      clearTimeout(tDelay);
-      if (!r.ok) {
-        const body = await r.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error ?? `HTTP ${r.status}`);
-      }
-      // Re-fetch fresh review data
-      const fresh = await fetchReview();
-      if (fresh) setData(fresh);
-      setAnalysisState('done');
-    } catch (err) {
-      clearTimeout(tDelay);
-      setAnalysisError(err instanceof Error ? err.message : String(err));
-      setAnalysisState('error');
-    }
-  }, [gameId, fetchReview]);
-
   useEffect(() => {
     fetchReview().then((d) => {
       if (!d) { setFetchError('Failed to load game.'); setLoading(false); return; }
       setData(d);
       setLoading(false);
-      if (!d.analyzed) triggerAnalysis();
-      else setAnalysisState('done');
+      if (!d.analyzed) {
+        // Analysis not ready — send back to summary page which owns the loading flow
+        window.location.replace(`/dashboard/games/${gameId}`);
+        return;
+      }
+      // analysisState is fixed to 'done' — board renders when d.analyzed is true
     });
-  }, [fetchReview, triggerAnalysis]);
+  }, [fetchReview, gameId]);
 
   if (loading) {
     return (
