@@ -283,7 +283,13 @@ export default function GameSummaryPage() {
   }, [gameId]);
 
   const triggerAnalysis = useCallback(async () => {
-    await fetch(`/api/games/${gameId}/analyze`, { method: 'POST' });
+    const res = await fetch(`/api/games/${gameId}/analyze`, { method: 'POST' });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({})) as { error?: string; detail?: string };
+      const msg = body.detail ?? body.error ?? `HTTP ${res.status}`;
+      console.error('[analyze] trigger failed:', msg);
+      setError(`Could not start analysis: ${msg}`);
+    }
   }, [gameId]);
 
   // On mount: load, then trigger if needed
