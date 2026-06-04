@@ -4,9 +4,21 @@ import { authOptions } from '@/lib/auth';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
 
-// Phase boundaries by ply (1 ply = half a move)
-const OPENING_END_PLY  = 20;  // moves 1-10
-const MIDGAME_END_PLY  = 60;  // moves 11-30
+// ── Phase boundaries ───────────────────────────────────────────────────────────
+const OPENING_END  = 20;
+const MIDGAME_END  = 60;
+
+const CLASSES = ['brilliant','great','best','excellent','good','inaccuracy','mistake','blunder'] as const;
+type Cls = typeof CLASSES[number];
+
+function phaseAccuracy(plies: Array<{ classification: string | null }>): number | null {
+  const relevant = plies.filter((p) => p.classification !== null);
+  if (!relevant.length) return null;
+  const good = relevant.filter((p) =>
+    ['brilliant','great','best','excellent','good'].includes(p.classification ?? ''),
+  ).length;
+  return Math.round((good / relevant.length) * 100);
+}
 
 export async function GET(
   _req: NextRequest,
@@ -21,10 +33,8 @@ export async function GET(
   // ── Game metadata ────────────────────────────────────────────────────────────
   const gameRows = await db.execute(sql`
     SELECT g.id, g.color, g.result, g.opponent, g.player_rating, g.opponent_rating,
-           g.opening_name, g.eco, g.end_time, g.time_class, g.total_moves,
-           asm.accuracy_like, asm.key_lessons, asm.opening_note
+           g.opening_name, g.pgn
     FROM games g
-    LEFT JOIN analysis_summary asm ON asm.game_id = g.id
     WHERE g.id = ${id} AND g.user_id = ${userId}
     LIMIT 1
   `);
@@ -39,94 +49,100 @@ export async function GET(
   `);
   const job = (jobRows as unknown as Array<{ status: string; error: string | null }>)[0] ?? null;
 
-  const analysisStatus = job?.status ?? 'none';
+  // ── Count positions (source of truth for whether analysis is actually usable) ─
+  const posCountRows = await db.execute(sql`
+    SELECT COUNT(*)::int AS cnt FROM analysis_positions WHERE game_id = ${id}
+  `);
+  const posCount = Number((posCountRows as unknown as Array<{ cnt: number }>)[0]?.cnt ?? 0);
+  const hasPositions = posCount > 0;
 
-  // If analysis isn't complete, return early with just status
-  if (analysisStatus !== 'completed') {
+  // Derive effective status:
+  //   - If job shows 'completed' but positions are missing → 'stale'
+  //     (caused by old analyze_game() calls that didn't store positions)
+  //   - Otherwise use the real job status
+  const rawStatus = job?.status ?? 'none';
+  const analysisStatus =
+    rawStatus === 'completed' && !hasPositions ? 'stale'
+    : rawStatus;
+
+  // 'ready' = the summary can be shown (positions exist AND job is completed)
+  const ready = rawStatus === 'completed' && hasPositions;
+
+  // ── Early return if not ready ────────────────────────────────────────────────
+  if (!ready) {
     return NextResponse.json({
       game,
       analysisStatus,
       analysisError: job?.error ?? null,
+      ready: false,
       graph: [],
       classifications: null,
       phaseAccuracy: null,
+      accuracyLike: null,
     });
   }
 
-  // ── Position data (graph + classifications + phases) ─────────────────────────
+  // ── Full position data ───────────────────────────────────────────────────────
   const posRows = await db.execute(sql`
     SELECT ply, eval_cp, is_mate, classification
     FROM analysis_positions
     WHERE game_id = ${id}
     ORDER BY ply ASC
   `);
-  const positions = posRows as unknown as Array<{
-    ply: number;
-    eval_cp: number;
-    is_mate: boolean;
-    classification: string | null;
-  }>;
+  type PosRow = { ply: number; eval_cp: number; is_mate: boolean; classification: string | null };
+  const positions = posRows as unknown as PosRow[];
 
-  // Graph: one point per ply, capped at ±1500cp for display
   const graph = positions.map((p) => ({
     ply: p.ply,
     evalCp: Math.max(-1500, Math.min(1500, p.eval_cp)),
     isMate: p.is_mate,
   }));
 
-  // Classification counts — split by player color
+  // Classification counts per player
   const playerIsWhite = game.color === 'white';
-  const CLASSES = ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'] as const;
-  type ClassKey = typeof CLASSES[number];
-
-  const playerCounts  = Object.fromEntries(CLASSES.map((c) => [c, 0])) as Record<ClassKey, number>;
-  const opponentCounts = Object.fromEntries(CLASSES.map((c) => [c, 0])) as Record<ClassKey, number>;
-
+  const playerCounts  = Object.fromEntries(CLASSES.map((c) => [c, 0])) as Record<Cls, number>;
+  const oppCounts     = Object.fromEntries(CLASSES.map((c) => [c, 0])) as Record<Cls, number>;
   for (const p of positions) {
     if (!p.classification || p.ply === 0) continue;
-    const cls = p.classification as ClassKey;
+    const cls = p.classification as Cls;
     if (!CLASSES.includes(cls)) continue;
-    // ply 1 = white's first move; odd plies = white, even plies = black
-    const isWhitePly = p.ply % 2 === 1;
+    const isWhitePly  = p.ply % 2 === 1;
     const isPlayerPly = playerIsWhite ? isWhitePly : !isWhitePly;
     if (isPlayerPly) playerCounts[cls]++;
-    else opponentCounts[cls]++;
+    else oppCounts[cls]++;
   }
 
-  // Phase accuracy — ratio of good moves (best/excellent/good) per phase
-  function phaseAccuracy(plies: typeof positions): number | null {
-    const relevant = plies.filter((p) => p.classification !== null && p.ply > 0);
-    if (relevant.length === 0) return null;
-    const good = relevant.filter((p) =>
-      ['brilliant', 'great', 'best', 'excellent', 'good'].includes(p.classification ?? ''),
-    ).length;
-    return Math.round((good / relevant.length) * 100);
-  }
+  // Phase accuracy
+  const splitPlayer = (min: number, max: number) =>
+    positions.filter((p) => {
+      const isWhitePly  = p.ply % 2 === 1;
+      const isPlayerPly = playerIsWhite ? isWhitePly : !isWhitePly;
+      return isPlayerPly && p.ply >= min && (max === 0 || p.ply <= max);
+    });
+  const splitOpp = (min: number, max: number) =>
+    positions.filter((p) => {
+      const isWhitePly  = p.ply % 2 === 1;
+      const isPlayerPly = playerIsWhite ? isWhitePly : !isWhitePly;
+      return !isPlayerPly && p.ply >= min && (max === 0 || p.ply <= max);
+    });
 
-  function splitByPhase(isPlayer: boolean) {
-    const filter = (p: typeof positions[number]) => {
-      const isWhitePly = p.ply % 2 === 1;
-      return isPlayer
-        ? (playerIsWhite ? isWhitePly : !isWhitePly)
-        : (playerIsWhite ? !isWhitePly : isWhitePly);
-    };
-    const all = positions.filter(filter);
-    return {
-      opening:    phaseAccuracy(all.filter((p) => p.ply <= OPENING_END_PLY)),
-      middlegame: phaseAccuracy(all.filter((p) => p.ply > OPENING_END_PLY && p.ply <= MIDGAME_END_PLY)),
-      endgame:    phaseAccuracy(all.filter((p) => p.ply > MIDGAME_END_PLY)),
-    };
-  }
+  // Accuracy from analysis_summary
+  const sumRows = await db.execute(sql`
+    SELECT accuracy_like FROM analysis_summary WHERE game_id = ${id} LIMIT 1
+  `);
+  const accuracyLike = (sumRows as unknown as Array<{ accuracy_like: number | null }>)[0]?.accuracy_like ?? null;
 
   return NextResponse.json({
     game,
-    analysisStatus,
+    analysisStatus: 'completed',
     analysisError: null,
+    ready: true,
+    accuracyLike,
     graph,
-    classifications: { player: playerCounts, opponent: opponentCounts },
+    classifications: { player: playerCounts, opponent: oppCounts },
     phaseAccuracy: {
-      player:   splitByPhase(true),
-      opponent: splitByPhase(false),
+      player:   { opening: phaseAccuracy(splitPlayer(1, OPENING_END)), middlegame: phaseAccuracy(splitPlayer(OPENING_END+1, MIDGAME_END)), endgame: phaseAccuracy(splitPlayer(MIDGAME_END+1, 0)) },
+      opponent: { opening: phaseAccuracy(splitOpp(1, OPENING_END)),   middlegame: phaseAccuracy(splitOpp(OPENING_END+1, MIDGAME_END)),   endgame: phaseAccuracy(splitOpp(MIDGAME_END+1, 0)) },
     },
   });
 }
