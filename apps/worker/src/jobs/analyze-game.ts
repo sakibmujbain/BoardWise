@@ -8,15 +8,15 @@ export async function handleAnalyzeGame(job: Job<AnalyzeGameJobData>): Promise<v
   const { gameId, mode } = job.data;
   console.log(`[analyze-game] Starting ${mode} analysis for game ${gameId}`);
 
-  const response = await fetch(
-    `${ANALYSIS_SERVICE_URL}/analyze/game/${gameId}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode }),
-      signal: AbortSignal.timeout(210_000), // 3.5 min hard timeout
-    },
-  );
+  // Use /analyze/review/ — stores per-ply positions (analysis_positions) needed for
+  // the move-by-move board. /analyze/game/ only stores the summary.
+  const deep = mode === 'deep';
+  const url = `${ANALYSIS_SERVICE_URL}/analyze/review/${gameId}${deep ? '?deep=true' : ''}`;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    signal: AbortSignal.timeout(210_000),
+  });
 
   if (!response.ok) {
     const body = await response.text().catch(() => '');

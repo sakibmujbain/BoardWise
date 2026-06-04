@@ -68,6 +68,15 @@ export async function POST(
     return NextResponse.json({ queued: false, mode: 'fast', status: 'in_progress' });
   }
 
+  // Pre-create analysis_jobs row so the summary page sees 'queued' immediately
+  // (worker would only create it when it picks up the job seconds/minutes later)
+  await db.execute(sql`
+    INSERT INTO analysis_jobs (id, game_id, mode, status)
+    VALUES (gen_random_uuid(), ${id}, 'fast', 'queued')
+    ON CONFLICT (game_id, mode) DO UPDATE
+      SET status = 'queued', error = NULL, finished_at = NULL
+  `);
+
   // Queue fast analysis via BullMQ — returns instantly, worker processes async
   await getAnalysisQueue().add(
     JOB_TYPES.ANALYZE_GAME_FAST,
