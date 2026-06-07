@@ -292,6 +292,66 @@ function MoveList({ positions, currentPly, onSelectPly, moveListRef, onWhatIf }:
   );
 }
 
+// ─── Retry Mistakes banner ──────────────────────────────────────────────────
+
+function RetryBanner({
+  status, attempts, bestSan, swingPawns, onReveal, onExit,
+}: {
+  status: 'active' | 'wrong' | 'sameMove' | 'correct' | 'revealed';
+  attempts: number;
+  bestSan: string | null;
+  swingPawns: number;
+  onReveal: () => void;
+  onExit: () => void;
+}) {
+  const base = 'flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-lg w-full justify-center flex-wrap';
+
+  if (status === 'correct') {
+    return (
+      <div className={cn(base, 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300')}>
+        <span className="font-bold">🎯 Best move!</span>
+        {swingPawns >= 0.5 && <span>Saves {swingPawns.toFixed(1)} vs what you played.</span>}
+        <button type="button" onClick={onExit} className="ml-1 px-2 py-0.5 rounded bg-green-600 text-white hover:bg-green-700">
+          Continue review →
+        </button>
+      </div>
+    );
+  }
+  if (status === 'revealed') {
+    return (
+      <div className={cn(base, 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300')}>
+        <span>The best move was <strong className="font-mono text-green-600 dark:text-green-400">{bestSan ?? '—'}</strong>.</span>
+        <button type="button" onClick={onExit} className="ml-1 px-2 py-0.5 rounded bg-slate-600 text-white hover:bg-slate-700">
+          Continue review →
+        </button>
+      </div>
+    );
+  }
+
+  // active / wrong / sameMove
+  const tone =
+    status === 'wrong' || status === 'sameMove'
+      ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
+      : 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300';
+  const message =
+    status === 'sameMove' ? "That's the move you played — it's why you lost the thread. Try a different one."
+    : status === 'wrong'  ? 'Not the engine\'s choice. Try again, or reveal it.'
+    : '🎯 Your move — find the best continuation.';
+
+  return (
+    <div className={cn(base, tone)}>
+      <span>{message}</span>
+      {attempts > 0 && <span className="opacity-60">· {attempts} {attempts === 1 ? 'try' : 'tries'}</span>}
+      <button type="button" onClick={onReveal} className="ml-1 px-2 py-0.5 rounded bg-white/70 dark:bg-black/30 hover:bg-white dark:hover:bg-black/50">
+        Reveal
+      </button>
+      <button type="button" onClick={onExit} className="px-2 py-0.5 rounded hover:bg-white/50 dark:hover:bg-black/20 opacity-70">
+        Exit
+      </button>
+    </div>
+  );
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function GameReviewBoard({
@@ -311,6 +371,17 @@ export function GameReviewBoard({
   const [internalOrientation, setInternalOrientation] = useState<'white' | 'black'>(playerColor);
   const boardOrientation = externalBoardOrientation ?? internalOrientation;
   const setBoardOrientation = onBoardOrientationChange ?? setInternalOrientation;
+
+  // ── Retry Mistakes state ──────────────────────────────────────────────────
+  // When the user is on one of their own blunders/mistakes, they can re-play the
+  // position to try to find the engine's best move. Self-contained — never mutates
+  // currentPly, so normal review/navigation is unaffected.
+  const [retry, setRetry] = useState<{
+    atPly: number;
+    fen: string;                                  // board FEN during the drill
+    status: 'active' | 'wrong' | 'sameMove' | 'correct' | 'revealed';
+    attempts: number;
+  } | null>(null);
   const moveListRef = useRef<HTMLDivElement | null>(null);
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
 
@@ -412,15 +483,79 @@ export function GameReviewBoard({
 
   const classConf = pos.classification ? CLASS_CONFIG[pos.classification] : null;
 
-  // Keyboard navigation
+  // ── Retry Mistakes: derived values + handlers ───────────────────────────────
+  const prevForRetry = currentPly > 0 ? positions[currentPly - 1] : undefined;
+  const moverIsPlayer = currentPly > 0 && ((playerColor === 'white') === (currentPly % 2 === 1));
+  const canRetry =
+    moverIsPlayer &&
+    (pos.classification === 'blunder' || pos.classification === 'mistake') &&
+    !!prevForRetry?.bestMoveUci && !!prevForRetry?.fen;
+
+  const retrying = retry?.atPly === currentPly;
+  const retrySolved = retrying && (retry?.status === 'correct' || retry?.status === 'revealed');
+  const hideHints = retrying && !retrySolved; // hide eval bars/arrows/eval text while drilling
+  const bestSanForRetry = prevForRetry?.bestMoveUci && prevForRetry?.fen
+    ? uciToSan(prevForRetry.fen, prevForRetry.bestMoveUci)
+    : null;
+  const playedMoveUci = pos.movePlayed; // captured for use inside the drop closure
+  // Eval swing the user threw away (pawns) — the reward number when they solve it
+  const swingPawns = prevForRetry ? Math.abs(prevForRetry.evalCp - pos.evalCp) / 100 : 0;
+
+  function applyUci(fen: string, uci: string): string | null {
+    try {
+      const c = new Chess(fen);
+      c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.length === 5 ? uci[4] : undefined });
+      return c.fen();
+    } catch { return null; }
+  }
+
+  function startRetry() {
+    if (!canRetry || !prevForRetry?.fen) return;
+    setRetry({ atPly: currentPly, fen: prevForRetry.fen, status: 'active', attempts: 0 });
+  }
+
+  function exitRetry() { setRetry(null); }
+
+  function revealAnswer() {
+    if (!prevForRetry?.fen || !prevForRetry.bestMoveUci) return;
+    const after = applyUci(prevForRetry.fen, prevForRetry.bestMoveUci);
+    setRetry((r) => (r ? { ...r, fen: after ?? r.fen, status: 'revealed' } : r));
+  }
+
+  function handleRetryDrop(args: { piece: { pieceType: string }; sourceSquare: string; targetSquare: string | null }): boolean {
+    if (!retry || retrySolved || !prevForRetry?.fen || !prevForRetry.bestMoveUci) return false;
+    const { piece, sourceSquare, targetSquare } = args;
+    if (!sourceSquare || targetSquare == null) return false;
+
+    const chess = new Chess(prevForRetry.fen);
+    const needPromo = (piece?.pieceType ?? '').toLowerCase().includes('p') && (targetSquare[1] === '8' || targetSquare[1] === '1');
+    let move;
+    try {
+      move = chess.move({ from: sourceSquare, to: targetSquare, promotion: needPromo ? 'q' : undefined });
+    } catch { return false; }       // illegal move — piece springs back
+    if (!move) return false;
+
+    const playedUci = move.lan; // long algebraic == UCI (handles promotion e7e8q)
+    if (playedUci === prevForRetry.bestMoveUci) {
+      setRetry((r) => (r ? { ...r, fen: chess.fen(), status: 'correct' } : r));
+    } else if (playedMoveUci && playedUci === playedMoveUci) {
+      setRetry((r) => (r ? { ...r, status: 'sameMove', attempts: r.attempts + 1 } : r));
+    } else {
+      setRetry((r) => (r ? { ...r, status: 'wrong', attempts: r.attempts + 1 } : r));
+    }
+    return false; // position is controlled via the `position` prop
+  }
+
+  // Keyboard navigation (disabled while drilling so ←/→ don't escape the retry)
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (retrying) return;
       if (e.key === 'ArrowLeft')  setCurrentPly(Math.max(0, currentPly - 1));
       if (e.key === 'ArrowRight') setCurrentPly(Math.min(totalPlies, currentPly + 1));
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [totalPlies, currentPly]);
+  }, [totalPlies, currentPly, retrying]);
 
   // Scroll active move into view
   useEffect(() => {
@@ -430,8 +565,18 @@ export function GameReviewBoard({
   }, [currentPly]);
 
   const goTo = useCallback((ply: number) => {
+    if (retrying) return; // finish/exit the drill first (via the banner)
     setCurrentPly(Math.max(0, Math.min(totalPlies, ply)));
-  }, [totalPlies]);
+  }, [totalPlies, retrying]);
+
+  // ── Board display, switched for retry mode ──────────────────────────────────
+  const retryBestArrow: Arrow[] =
+    retrySolved && prevForRetry?.bestMoveUci && prevForRetry.bestMoveUci.length >= 4
+      ? [{ startSquare: prevForRetry.bestMoveUci.slice(0, 2), endSquare: prevForRetry.bestMoveUci.slice(2, 4), color: '#22c55e' }]
+      : [];
+  const boardFen = retrying ? retry!.fen : pos.fen;
+  const boardArrows = hideHints ? [] : retrying ? retryBestArrow : arrowsFinal;
+  const boardDraggable = retrying && !retrySolved;
 
   return (
     <div className="flex flex-col gap-4">
@@ -444,21 +589,42 @@ export function GameReviewBoard({
       <div className={cn('flex flex-col lg:flex-row gap-3 items-stretch', size === 'large' ? 'lg:min-h-[560px]' : 'lg:min-h-[420px]')}>
         {/* Eval bar + Board column */}
         <div className="flex gap-2 items-stretch flex-shrink-0 justify-center lg:justify-start">
-          {/* Vertical eval bar — desktop only */}
+          {/* Vertical eval bar — desktop only. Neutralised (50/50) while drilling so it doesn't reveal who's winning. */}
           <div style={{ height: blockHeight }} className="hidden lg:block">
-            <EvalBar evalCp={pos.evalCp} isMate={pos.isMate} mateIn={pos.mateIn} />
+            <EvalBar evalCp={hideHints ? 0 : pos.evalCp} isMate={hideHints ? false : pos.isMate} mateIn={hideHints ? null : pos.mateIn} />
           </div>
 
           {/* Board — fluid width on small screens, fixed on larger */}
           <div className="flex flex-col gap-2 w-full max-w-[min(100vw-2rem,380px)] lg:max-w-[380px] shrink-0 mx-auto lg:mx-0" style={size === 'large' ? { maxWidth: 'min(100vw - 2rem, 520px)' } : undefined}>
             {/* Horizontal eval bar — mobile only */}
             <div className="block lg:hidden">
-              <HorizontalEvalBar evalCp={pos.evalCp} isMate={pos.isMate} mateIn={pos.mateIn} />
+              <HorizontalEvalBar evalCp={hideHints ? 0 : pos.evalCp} isMate={hideHints ? false : pos.isMate} mateIn={hideHints ? null : pos.mateIn} />
             </div>
 
-            {/* Classification badge above board */}
-            <div className="h-6 flex items-center justify-center">
-              {classConf ? (
+            {/* Retry banner OR classification badge above board */}
+            <div className="min-h-6 flex items-center justify-center">
+              {retrying ? (
+                <RetryBanner
+                  status={retry!.status}
+                  attempts={retry!.attempts}
+                  bestSan={bestSanForRetry}
+                  swingPawns={swingPawns}
+                  onReveal={revealAnswer}
+                  onExit={exitRetry}
+                />
+              ) : canRetry ? (
+                <button
+                  type="button"
+                  onClick={startRetry}
+                  className="flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-sm"
+                  title="Re-play this position and try to find the best move"
+                >
+                  <span className="font-bold" style={{ color: classConf?.color === '#ef4444' ? '#fca5a5' : '#fdba74' }}>
+                    {classConf?.label}
+                  </span>
+                  Try to find the best move →
+                </button>
+              ) : classConf ? (
                 <span
                   className="text-xs font-bold px-3 py-0.5 rounded-full text-white"
                   style={{ backgroundColor: classConf.color }}
@@ -475,14 +641,17 @@ export function GameReviewBoard({
             <div className="relative">
               <Chessboard
                 options={{
-                  position: pos.fen,
+                  position: boardFen,
                   boardOrientation,
-                  arrows: arrowsFinal,
-                  squareStyles,
-                  allowDragging: false,
+                  arrows: boardArrows,
+                  squareStyles: retrying ? {} : squareStyles,
+                  allowDragging: boardDraggable,
+                  onPieceDrop: boardDraggable ? handleRetryDrop : undefined,
                   boardStyle: {
                     borderRadius: '8px',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.25)',
+                    boxShadow: retrying
+                      ? `0 4px 12px rgba(0,0,0,0.25), 0 0 0 3px ${retry?.status === 'wrong' || retry?.status === 'sameMove' ? 'rgba(239,68,68,0.6)' : retrySolved ? 'rgba(34,197,94,0.7)' : 'rgba(99,102,241,0.6)'}`
+                      : '0 4px 12px rgba(0,0,0,0.25)',
                     width: '100%',
                     maxWidth: `${boardWidth}px`,
                   },
@@ -542,8 +711,8 @@ export function GameReviewBoard({
               </button>
             </div>
 
-            {/* Eval display */}
-            <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 px-1">
+            {/* Eval display — hidden while drilling so it doesn't reveal the answer */}
+            <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 px-1" style={{ visibility: hideHints ? 'hidden' : 'visible' }}>
               <span>
                 Eval: <strong className="text-gray-800 dark:text-gray-200">
                   {formatEval(pos.evalCp, pos.isMate, pos.mateIn)}
