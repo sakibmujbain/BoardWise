@@ -41,10 +41,10 @@ export async function GET(
   const game = (gameRows as unknown as Record<string, unknown>[])[0];
   if (!game) return NextResponse.json({ error: 'Game not found' }, { status: 404 });
 
-  // ── Analysis job status ──────────────────────────────────────────────────────
+  // ── Analysis job status (latest row regardless of mode: fast or deep) ────────
   const jobRows = await db.execute(sql`
     SELECT status, error FROM analysis_jobs
-    WHERE game_id = ${id} AND mode = 'fast'
+    WHERE game_id = ${id}
     ORDER BY created_at DESC LIMIT 1
   `);
   const job = (jobRows as unknown as Array<{ status: string; error: string | null }>)[0] ?? null;

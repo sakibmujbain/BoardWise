@@ -3,7 +3,6 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, syncRuns } from '@chess/db';
 import { eq, desc } from 'drizzle-orm';
-import { getSyncQueue } from '@/lib/queues';
 
 interface SyncProgress {
   archivesProcessed: number;
@@ -11,7 +10,7 @@ interface SyncProgress {
   gamesProcessed: number;
 }
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {
@@ -25,20 +24,12 @@ export async function GET(req: NextRequest) {
       .orderBy(desc(syncRuns.createdAt))
       .limit(5);
 
-    // If a jobId is provided, attach live BullMQ progress for the active job
-    const jobId = req.nextUrl.searchParams.get('jobId');
-    let progress: SyncProgress | null = null;
-    if (jobId) {
-      try {
-        const queue = getSyncQueue();
-        const job = await queue.getJob(jobId);
-        if (job && typeof job.progress === 'object' && job.progress !== null) {
-          progress = job.progress as SyncProgress;
-        }
-      } catch {
-        // non-critical — progress just won't show
-      }
-    }
+    // Live progress derived from the running sync_run's fetched_games counter
+    // (updated by the worker as it processes each archive). No Redis needed.
+    const activeRun = runs.find((r) => r.status === 'running' || r.status === 'pending');
+    const progress: SyncProgress | null = activeRun
+      ? { archivesProcessed: 0, archivesTotal: 0, gamesProcessed: activeRun.fetchedGames }
+      : null;
 
     return NextResponse.json({ runs, progress });
   } catch (err) {

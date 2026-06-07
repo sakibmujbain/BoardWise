@@ -33,13 +33,15 @@ async def analyze_opponent_endpoint(
     Accept list of opponent PGNs, run Stockfish analysis as background task.
     Returns immediately with status='queued'. Poll /status to check progress.
     """
-    # Ensure profile row exists (upsert)
+    # Ensure profile row exists. Set 'running' (not 'queued') — the worker has
+    # already claimed this job by setting 'queued'→'running'; resetting to 'queued'
+    # here would let the DB-polling worker re-claim and double-submit.
     await db.execute(
         text("""
             INSERT INTO opponent_profiles (platform, username, stockfish_status)
-            VALUES (:platform, lower(:username), 'queued')
+            VALUES (:platform, lower(:username), 'running')
             ON CONFLICT (platform, username) DO UPDATE
-              SET stockfish_status = 'queued',
+              SET stockfish_status = 'running',
                   stockfish_error  = NULL,
                   updated_at       = NOW()
         """),

@@ -1,16 +1,8 @@
-import type { Job } from 'bullmq';
 import { PUBAPI_BASE_URL } from '@chess/shared';
 
 const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL;
 if (!ANALYSIS_SERVICE_URL) throw new Error('ANALYSIS_SERVICE_URL env var is required');
 const USER_AGENT = process.env.CHESSCOM_USER_AGENT ?? 'BoardWise/1.0';
-
-export interface AnalyzeOpponentJobData {
-  username: string;
-  platform: string;
-  requestedByUserId: string;
-  gameCount: number;
-}
 
 function extractColorFromPgn(pgn: string, username: string): string {
   const whiteMatch = pgn.match(/\[White\s+"([^"]+)"\]/);
@@ -56,8 +48,7 @@ async function fetchRecentPgns(
   return { pgns, colors };
 }
 
-export async function handleAnalyzeOpponent(job: Job<AnalyzeOpponentJobData>) {
-  const { username, platform, gameCount } = job.data;
+export async function handleAnalyzeOpponent(username: string, platform: string, gameCount: number) {
   console.log(`[worker] ANALYZE_OPPONENT start: ${username}`);
 
   const { pgns, colors } = await fetchRecentPgns(username, gameCount);

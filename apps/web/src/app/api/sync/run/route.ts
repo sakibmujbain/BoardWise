@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
-import { getSyncQueue } from '@/lib/queues';
-import { db, chessAccounts } from '@chess/db';
-import { eq } from 'drizzle-orm';
-import { JOB_TYPES } from '@chess/shared';
+import { db, chessAccounts, syncRuns } from '@chess/db';
+import { eq, and, inArray } from 'drizzle-orm';
 
 export async function POST() {
   try {
@@ -13,10 +11,12 @@ export async function POST() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const userId = session.user.id;
+
     const [account] = await db
       .select()
       .from(chessAccounts)
-      .where(eq(chessAccounts.userId, session.user.id))
+      .where(eq(chessAccounts.userId, userId))
       .limit(1);
 
     if (!account) {
@@ -26,20 +26,24 @@ export async function POST() {
       );
     }
 
-    const queue = getSyncQueue();
-    const job = await queue.add(
-      JOB_TYPES.SYNC_USER,
-      { userId: session.user.id, username: account.username },
-      {
-        attempts: 3,
-        backoff: { type: 'exponential', delay: 10000 },
-        jobId: `sync-${session.user.id}-${Date.now()}`,
-        removeOnComplete: { count: 5 },
-        removeOnFail: { count: 5 },
-      },
-    );
+    // Don't queue a second sync if one is already pending/running
+    const existing = await db
+      .select({ id: syncRuns.id })
+      .from(syncRuns)
+      .where(and(eq(syncRuns.userId, userId), inArray(syncRuns.status, ['pending', 'running'])))
+      .limit(1);
 
-    return NextResponse.json({ jobId: job.id, status: 'queued' });
+    if (existing[0]) {
+      return NextResponse.json({ jobId: existing[0].id, status: 'queued' });
+    }
+
+    // Insert a pending sync_run — the DB-polling worker picks it up
+    const [run] = await db
+      .insert(syncRuns)
+      .values({ userId, status: 'pending' })
+      .returning({ id: syncRuns.id });
+
+    return NextResponse.json({ jobId: run!.id, status: 'queued' });
   } catch (err) {
     console.error('Sync trigger error:', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

@@ -1,14 +1,11 @@
-import { Job } from 'bullmq';
 import { db, games } from '@chess/db';
 import { chesscomClient } from '../lib/chesscom-client';
 import { parseChesscomGame } from './sync-user';
-import type { SyncHistoryJobData } from '../lib/queues';
 
 // Must match INITIAL_SYNC_MONTHS in sync-user.ts
 const INITIAL_SYNC_MONTHS = 6;
 
-export async function handleSyncHistory(job: Job<SyncHistoryJobData>): Promise<void> {
-  const { userId, username } = job.data;
+export async function handleSyncHistory(userId: string, username: string): Promise<void> {
   console.log(`[sync-history] Starting historical backfill for ${username}`);
 
   const archives = await chesscomClient.getArchives(username);
@@ -36,7 +33,6 @@ export async function handleSyncHistory(job: Job<SyncHistoryJobData>): Promise<v
 
   for (let i = 0; i < historicalArchives.length; i++) {
     const archiveUrl = historicalArchives[i]!;
-    await job.updateProgress({ archivesProcessed: i, archivesTotal: historicalArchives.length });
 
     try {
       const monthData = await chesscomClient.getMonthlyGames(archiveUrl);

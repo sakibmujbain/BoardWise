@@ -3,8 +3,6 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db, games } from '@chess/db';
 import { eq, and, sql } from 'drizzle-orm';
-import { getAnalysisQueue } from '@/lib/queues';
-import { JOB_TYPES } from '@chess/shared';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const DEEP_DAILY_LIMIT = 10;
@@ -36,7 +34,7 @@ export async function POST(
       const { allowed, remaining } = await checkRateLimit(`deep:${userId}:${today}`, DEEP_DAILY_LIMIT, 86400);
       if (!allowed) return NextResponse.json({ error: `Deep analysis limit: ${DEEP_DAILY_LIMIT}/day` }, { status: 429 });
 
-      await resetAndQueue(id, 'deep', remaining);
+      await resetAndQueue(id, 'deep');
       return NextResponse.json({ queued: true, mode: 'deep', remaining });
     }
 
@@ -50,28 +48,20 @@ export async function POST(
   }
 }
 
-async function resetAndQueue(gameId: string, mode: 'fast' | 'deep', deepRemaining?: number) {
-  // 1. Mark job as queued in DB immediately so the frontend sees 'queued' status
+async function resetAndQueue(gameId: string, mode: 'fast' | 'deep') {
+  // The analysis_jobs row IS the queue — the DB-polling worker claims rows
+  // with status='queued' and reads `mode` to decide depth. No Redis/BullMQ.
+  //
+  // We keep a single row per game keyed on mode='fast' (the table's unique
+  // constraint and the summary query both use 'fast'). The `mode` value stored
+  // carries the requested depth for the poller.
   await db.execute(sql`
     INSERT INTO analysis_jobs (id, game_id, mode, status)
-    VALUES (gen_random_uuid(), ${gameId}, 'fast', 'queued')
+    VALUES (gen_random_uuid(), ${gameId}, ${mode}, 'queued')
     ON CONFLICT (game_id, mode) DO UPDATE
       SET status = 'queued', error = NULL, finished_at = NULL
   `);
 
-  // 2. Clear stale positions so the summary page won't think it's already complete
+  // Clear stale positions so the summary page won't think it's already complete
   await db.execute(sql`DELETE FROM analysis_positions WHERE game_id = ${gameId}`);
-
-  // 3. Queue via BullMQ — worker on HuggingFace picks it up
-  const jobType = mode === 'deep' ? JOB_TYPES.ANALYZE_GAME_DEEP : JOB_TYPES.ANALYZE_GAME_FAST;
-  await getAnalysisQueue().add(
-    jobType,
-    { gameId, mode },
-    {
-      attempts: 3,
-      backoff: { type: 'exponential', delay: 5000 },
-      removeOnComplete: { count: 20 },
-      removeOnFail: { count: 10 },
-    },
-  );
 }

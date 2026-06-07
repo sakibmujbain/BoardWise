@@ -6,6 +6,7 @@ Also derives turning points and summary so the full recap still works.
 
 import io
 import json
+import math
 
 import chess
 import chess.engine
@@ -258,9 +259,38 @@ def _derive_turning_points(analyzed: list[dict], player_color: str) -> list[dict
     return candidates[:5]
 
 
+def _win_percent_from_cp(cp: int) -> float:
+    """
+    Convert a centipawn eval (from the moving side's perspective) into a
+    win probability 0–100. Uses the Lichess logistic curve. Capping at ±1000cp
+    keeps mate scores (stored as ±30000) from saturating the math.
+    """
+    cp = max(-1000, min(1000, cp))
+    return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * cp)) - 1)
+
+
+def _move_accuracy(win_before: float, win_after: float) -> float:
+    """
+    Per-move accuracy 0–100 from the drop in win% caused by the move.
+    Lichess' published curve: a 0% drop ≈ 100 accuracy, larger drops decay fast.
+    """
+    win_loss = max(0.0, win_before - win_after)
+    acc = 103.1668 * math.exp(-0.04354 * win_loss) - 3.1669
+    return max(0.0, min(100.0, acc))
+
+
 def _compute_accuracy(analyzed: list[dict], player_color: str) -> float:
+    """
+    Win-percentage based accuracy (Lichess / Chess.com CAPS2 style) — replaces the
+    old "% of good moves" heuristic, which gave ~98% for a game with one blunder.
+
+    For each of the player's moves we convert the eval before and after into a win
+    probability (from the player's perspective), then score how much win% was lost.
+    The game score blends the arithmetic mean with the harmonic mean so that a few
+    blunders weigh more heavily, matching how the big sites' numbers "feel".
+    """
     is_player_white = player_color == "white"
-    total, good = 0, 0
+    move_accuracies: list[float] = []
 
     for pos in analyzed:
         if pos["ply"] == 0 or pos["move_played"] is None:
@@ -269,14 +299,23 @@ def _compute_accuracy(analyzed: list[dict], player_color: str) -> float:
         prev_board = chess.Board(prev["fen"])
         is_white_turn = prev_board.turn == chess.WHITE
 
+        # Only the reviewed player's own moves count toward their accuracy.
         if is_player_white != is_white_turn:
             continue
 
-        total += 1
-        if pos["classification"] in ("brilliant", "best", "excellent", "good"):
-            good += 1
+        # eval_cp is always white-absolute; flip for black so "+" = good for mover.
+        sign = 1 if is_white_turn else -1
+        win_before = _win_percent_from_cp(sign * prev["eval_cp"])
+        win_after = _win_percent_from_cp(sign * pos["eval_cp"])
+        move_accuracies.append(_move_accuracy(win_before, win_after))
 
-    return round((good / total * 100), 1) if total > 0 else 0.0
+    if not move_accuracies:
+        return 0.0
+
+    mean = sum(move_accuracies) / len(move_accuracies)
+    safe = [max(a, 1.0) for a in move_accuracies]  # guard /0 in harmonic mean
+    harmonic = len(safe) / sum(1.0 / a for a in safe)
+    return round((mean + harmonic) / 2, 1)
 
 
 def _generate_lessons(turning_points: list[dict], opening_name: str | None) -> list[str]:
@@ -398,14 +437,18 @@ async def _save_summary_and_turning_points(
         },
     )
 
+    # Mark the matching analysis_jobs row completed. The DB-polling worker stores
+    # the requested depth in the `mode` column ('fast' or 'deep'), so we update the
+    # row that matches this run's depth.
+    job_mode = "deep" if mode == "deep_review" else "fast"
     await db.execute(
         text("""
             INSERT INTO analysis_jobs (id, game_id, mode, status, finished_at)
-            VALUES (gen_random_uuid(), :gid, 'fast', 'completed', now())
+            VALUES (gen_random_uuid(), :gid, :mode, 'completed', now())
             ON CONFLICT (game_id, mode) DO UPDATE
               SET status = 'completed', finished_at = now()
         """),
-        {"gid": game_id},
+        {"gid": game_id, "mode": job_mode},
     )
 
     await db.commit()

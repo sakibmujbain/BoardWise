@@ -1,13 +1,11 @@
-import { Job } from 'bullmq';
 import { db, games, syncRuns, chessAccounts } from '@chess/db';
 import { eq, and } from 'drizzle-orm';
 import {
-  JOB_TYPES,
   CHESSCOM_RESULT_MAP,
   type ChesscomGame,
 } from '@chess/shared';
 import { chesscomClient } from '../lib/chesscom-client';
-import { syncQueue, type SyncUserJobData } from '../lib/queues';
+import { handleSyncHistory } from './sync-history';
 
 // Archives fetched on first sync (most recent N months only).
 const INITIAL_SYNC_MONTHS = 6;
@@ -114,16 +112,12 @@ export function parseChesscomGame(
   };
 }
 
-export async function handleSyncUser(job: Job<SyncUserJobData>) {
-  const { userId, username } = job.data;
+/**
+ * Process a sync run. The row in sync_runs is already claimed (status='running')
+ * by the poller — this function updates that same row on completion/failure.
+ */
+export async function handleSyncUser(syncRunId: string, userId: string, username: string) {
   console.log(`[sync] Starting sync for user=${username}`);
-
-  const [syncRun] = await db
-    .insert(syncRuns)
-    .values({ userId, status: 'running', startedAt: new Date() })
-    .returning();
-
-  if (!syncRun) throw new Error('Failed to create sync run');
 
   try {
     const [account] = await db
@@ -140,11 +134,9 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
 
     let totalFetched = 0;
     let totalNew = 0;
-    const archivesTotal = archivesToFetch.length;
 
     for (let archiveIdx = 0; archiveIdx < archivesToFetch.length; archiveIdx++) {
       const archiveUrl = archivesToFetch[archiveIdx]!;
-      await job.updateProgress({ archivesProcessed: archiveIdx, archivesTotal, gamesProcessed: totalFetched });
 
       const monthData = await chesscomClient.getMonthlyGames(archiveUrl);
       totalFetched += monthData.games.length;
@@ -162,10 +154,10 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
 
         if (inserted) totalNew++;
       }
-    }
 
-    await job.updateProgress({ archivesProcessed: archivesTotal, archivesTotal, gamesProcessed: totalFetched });
-    // Analysis is on-demand: triggered when the user opens a game for review.
+      // Live progress for the frontend (reads fetched_games on the running row)
+      await db.update(syncRuns).set({ fetchedGames: totalFetched }).where(eq(syncRuns.id, syncRunId));
+    }
 
     await db
       .update(chessAccounts)
@@ -175,19 +167,18 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
     await db
       .update(syncRuns)
       .set({ status: 'completed', finishedAt: new Date(), fetchedGames: totalFetched, newGames: totalNew })
-      .where(eq(syncRuns.id, syncRun.id));
+      .where(eq(syncRuns.id, syncRunId));
 
     console.log(`[sync] Completed for ${username}: ${totalFetched} fetched, ${totalNew} new`);
     if (totalNew > 0) await invalidateUserCache(userId);
 
-    // On first sync: kick off a background job to backfill older archives (no analysis queued)
+    // On first sync: backfill older archives in the background (no analysis queued).
+    // Runs within this worker process — doesn't block the poll loop's next tick
+    // because we don't await it.
     if (isFirstSync) {
-      await syncQueue.add(
-        JOB_TYPES.SYNC_HISTORY,
-        { userId, username },
-        { attempts: 2, backoff: { type: 'exponential', delay: 10_000 }, removeOnComplete: { count: 5 }, removeOnFail: { count: 5 } },
+      handleSyncHistory(userId, username).catch((err) =>
+        console.error('[sync] Historical backfill failed:', err instanceof Error ? err.message : err),
       );
-      console.log(`[sync] Queued historical backfill for ${username}`);
     }
 
     return { fetched: totalFetched, new: totalNew };
@@ -196,7 +187,7 @@ export async function handleSyncUser(job: Job<SyncUserJobData>) {
     await db
       .update(syncRuns)
       .set({ status: 'failed', finishedAt: new Date(), error: message })
-      .where(eq(syncRuns.id, syncRun.id));
+      .where(eq(syncRuns.id, syncRunId));
     throw err;
   }
 }

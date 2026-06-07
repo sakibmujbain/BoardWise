@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { getRedis } from '@/lib/redis';
-import { Queue } from 'bullmq';
-import { QUEUE_NAMES, JOB_TYPES } from '@chess/shared';
 import { chesscomClient } from '@/lib/chesscom-client';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
@@ -11,16 +9,6 @@ import { invalidateByPrefix } from '@/lib/cache';
 
 const DAILY_LIMIT = 5;
 const CACHE_HOURS = 24;
-const GAME_COUNT = 25;
-
-// Singleton — avoid creating a new BullMQ connection on every request
-let _opponentQueue: Queue | null = null;
-function getOpponentQueue(): Queue {
-  if (!_opponentQueue) {
-    _opponentQueue = new Queue(QUEUE_NAMES.OPPONENT, { connection: getRedis() });
-  }
-  return _opponentQueue;
-}
 
 function dailyKey(userId: string) {
   const today = new Date().toISOString().slice(0, 10);
@@ -99,6 +87,8 @@ export async function POST(
       );
     }
 
+    // Insert opponent_profiles with stockfish_status='queued' — the DB-polling
+    // worker claims it, fetches PGNs, and submits to the analysis service.
     await db.execute(sql`
       INSERT INTO opponent_profiles (platform, username, stockfish_status)
       VALUES ('chesscom', ${uname}, 'queued')
@@ -109,13 +99,6 @@ export async function POST(
     `);
 
     await invalidateByPrefix(`opponent:battleplan:${uname}:`);
-
-    const queue = getOpponentQueue();
-    await queue.add(
-      JOB_TYPES.ANALYZE_OPPONENT,
-      { username: uname, platform: 'chesscom', requestedByUserId: userId, gameCount: GAME_COUNT },
-      { attempts: 2, backoff: { type: 'exponential', delay: 5000 }, removeOnComplete: { count: 10 }, removeOnFail: { count: 5 } },
-    );
 
     await redis.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');
 
