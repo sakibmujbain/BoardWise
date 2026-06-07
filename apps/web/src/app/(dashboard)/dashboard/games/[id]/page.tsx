@@ -20,6 +20,7 @@ interface SummaryResponse {
   analysisError: string | null;
   ready: boolean;
   accuracyLike: number | null;
+  opponentAccuracy: number | null;
   graph: Array<{ ply: number; evalCp: number; isMate: boolean }>;
   classifications: { player: Record<string, number>; opponent: Record<string, number> } | null;
   phaseAccuracy: {
@@ -122,23 +123,25 @@ function Avatar({ name, size = 50 }: { name: string; size?: number }) {
 
 // ── Phase icon ────────────────────────────────────────────────────────────────
 
+// Shared accuracy → colour (used by both the big accuracy numbers and phase grades)
+function accuracyColor(pct: number | null): string {
+  if (pct == null) return '#444';
+  if (pct >= 80) return '#4ade80';
+  if (pct >= 60) return '#facc15';
+  return '#f87171';
+}
+
 function PhaseIcon({ pct }: { pct: number | null }) {
-  if (pct == null) return <span style={{ color: '#444', fontSize: 16 }}>—</span>;
-  const { icon, color } =
-    pct >= 90 ? { icon: '!!', color: '#22d3ee' } :
-    pct >= 80 ? { icon: '★',  color: '#4ade80' } :
-    pct >= 68 ? { icon: '!',  color: '#a3e635' } :
-    pct >= 52 ? { icon: '·',  color: '#d4d4d4' } :
-    pct >= 38 ? { icon: '?!', color: '#facc15' } :
-                { icon: '??', color: '#f87171' };
+  if (pct == null) return <span style={{ color: '#444', fontSize: 14 }}>—</span>;
+  const color = accuracyColor(pct);
   return (
-    <div title={`${pct}%`} style={{
-      width: 30, height: 30, borderRadius: '50%',
-      background: `${color}18`, border: `1.5px solid ${color}45`,
+    <div style={{
+      minWidth: 46, padding: '3px 8px', borderRadius: 8,
+      background: `${color}18`, border: `1px solid ${color}40`,
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      fontSize: 9, fontWeight: 900, color,
+      fontSize: 13, fontWeight: 800, color,
     }}>
-      {icon}
+      {pct}%
     </div>
   );
 }
@@ -198,12 +201,14 @@ function SummaryCard({ d, gameId }: { d: SummaryResponse; gameId: string }) {
         <div style={{ padding: '14px 20px', background: '#181a19', display: 'grid', gridTemplateColumns: '1fr 1px 1fr' }}>
           <div style={{ textAlign: 'center', paddingRight: 16 }}>
             <div style={{ fontSize: 10, color: '#555', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Accuracy</div>
-            <div style={{ fontSize: 28, fontWeight: 900, color: '#444' }}>—</div>
+            <div style={{ fontSize: 28, fontWeight: 900, color: accuracyColor(d.opponentAccuracy) }}>
+              {d.opponentAccuracy != null ? d.opponentAccuracy.toFixed(1) : '—'}
+            </div>
           </div>
           <div style={{ background: '#2a2a2a' }} />
           <div style={{ textAlign: 'center', paddingLeft: 16 }}>
             <div style={{ fontSize: 10, color: '#555', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Accuracy</div>
-            <div style={{ fontSize: 28, fontWeight: 900, color: d.accuracyLike != null ? (d.accuracyLike >= 80 ? '#4ade80' : d.accuracyLike >= 60 ? '#facc15' : '#f87171') : '#444' }}>
+            <div style={{ fontSize: 28, fontWeight: 900, color: accuracyColor(d.accuracyLike) }}>
               {d.accuracyLike != null ? d.accuracyLike.toFixed(1) : '—'}
             </div>
           </div>

@@ -20,6 +20,39 @@ function phaseAccuracy(plies: Array<{ classification: string | null }>): number 
   return Math.round((good / relevant.length) * 100);
 }
 
+// ── Win-percentage accuracy (Lichess/CAPS2 style) ────────────────────────────
+// Computed here from stored eval_cp so BOTH players get a real number and every
+// existing analyzed game is scored with the new formula (no re-analysis needed).
+function winPercent(cp: number): number {
+  const c = Math.max(-1000, Math.min(1000, cp));
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * c)) - 1);
+}
+
+function moveAccuracy(winBefore: number, winAfter: number): number {
+  const loss = Math.max(0, winBefore - winAfter);
+  return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
+}
+
+function computeAccuracy(
+  positions: Array<{ ply: number; eval_cp: number }>,
+  forWhite: boolean,
+): number | null {
+  const accs: number[] = [];
+  for (let i = 1; i < positions.length; i++) {
+    const cur = positions[i]!;
+    const prev = positions[i - 1]!;
+    const isWhitePly = cur.ply % 2 === 1; // the move that produced `cur`
+    if (isWhitePly !== forWhite) continue;
+    const sign = forWhite ? 1 : -1;
+    accs.push(moveAccuracy(winPercent(sign * prev.eval_cp), winPercent(sign * cur.eval_cp)));
+  }
+  if (accs.length === 0) return null;
+  const mean = accs.reduce((a, b) => a + b, 0) / accs.length;
+  const safe = accs.map((a) => Math.max(a, 1));
+  const harmonic = safe.length / safe.reduce((s, a) => s + 1 / a, 0);
+  return Math.round(((mean + harmonic) / 2) * 10) / 10;
+}
+
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -126,11 +159,14 @@ export async function GET(
       return !isPlayerPly && p.ply >= min && (max === 0 || p.ply <= max);
     });
 
-  // Accuracy from analysis_summary
+  // Accuracy — computed fresh from eval data for BOTH players (win-% formula).
+  // Falls back to the stored value only if there are no usable positions.
   const sumRows = await db.execute(sql`
     SELECT accuracy_like FROM analysis_summary WHERE game_id = ${id} LIMIT 1
   `);
-  const accuracyLike = (sumRows as unknown as Array<{ accuracy_like: number | null }>)[0]?.accuracy_like ?? null;
+  const storedAccuracy = (sumRows as unknown as Array<{ accuracy_like: number | null }>)[0]?.accuracy_like ?? null;
+  const accuracyLike = computeAccuracy(positions, playerIsWhite) ?? storedAccuracy;
+  const opponentAccuracy = computeAccuracy(positions, !playerIsWhite);
 
   return NextResponse.json({
     game,
@@ -138,6 +174,7 @@ export async function GET(
     analysisError: null,
     ready: true,
     accuracyLike,
+    opponentAccuracy,
     graph,
     classifications: { player: playerCounts, opponent: oppCounts },
     phaseAccuracy: {
