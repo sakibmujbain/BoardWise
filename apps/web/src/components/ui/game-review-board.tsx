@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
-import { Chess } from 'chess.js';
+import { Chess, type Square } from 'chess.js';
 import { cn } from '@/lib/utils';
 type Arrow = { startSquare: string; endSquare: string; color: string };
 
@@ -382,6 +382,7 @@ export function GameReviewBoard({
     status: 'active' | 'wrong' | 'sameMove' | 'correct' | 'revealed';
     attempts: number;
   } | null>(null);
+  const [retrySelected, setRetrySelected] = useState<string | null>(null); // click-to-move selection
   const moveListRef = useRef<HTMLDivElement | null>(null);
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
 
@@ -511,28 +512,29 @@ export function GameReviewBoard({
 
   function startRetry() {
     if (!canRetry || !prevForRetry?.fen) return;
+    setRetrySelected(null);
     setRetry({ atPly: currentPly, fen: prevForRetry.fen, status: 'active', attempts: 0 });
   }
 
-  function exitRetry() { setRetry(null); }
+  function exitRetry() { setRetrySelected(null); setRetry(null); }
 
   function revealAnswer() {
     if (!prevForRetry?.fen || !prevForRetry.bestMoveUci) return;
+    setRetrySelected(null);
     const after = applyUci(prevForRetry.fen, prevForRetry.bestMoveUci);
     setRetry((r) => (r ? { ...r, fen: after ?? r.fen, status: 'revealed' } : r));
   }
 
-  function handleRetryDrop(args: { piece: { pieceType: string }; sourceSquare: string; targetSquare: string | null }): boolean {
+  // Core move attempt — shared by drag and click. Returns true if a legal move was made.
+  function attemptRetryMove(from: string, to: string): boolean {
     if (!retry || retrySolved || !prevForRetry?.fen || !prevForRetry.bestMoveUci) return false;
-    const { piece, sourceSquare, targetSquare } = args;
-    if (!sourceSquare || targetSquare == null) return false;
-
     const chess = new Chess(prevForRetry.fen);
-    const needPromo = (piece?.pieceType ?? '').toLowerCase().includes('p') && (targetSquare[1] === '8' || targetSquare[1] === '1');
+    const moving = chess.get(from as Square);
+    const needPromo = moving?.type === 'p' && (to[1] === '8' || to[1] === '1');
     let move;
     try {
-      move = chess.move({ from: sourceSquare, to: targetSquare, promotion: needPromo ? 'q' : undefined });
-    } catch { return false; }       // illegal move — piece springs back
+      move = chess.move({ from, to, promotion: needPromo ? 'q' : undefined });
+    } catch { return false; }       // illegal move
     if (!move) return false;
 
     const playedUci = move.lan; // long algebraic == UCI (handles promotion e7e8q)
@@ -543,7 +545,39 @@ export function GameReviewBoard({
     } else {
       setRetry((r) => (r ? { ...r, status: 'wrong', attempts: r.attempts + 1 } : r));
     }
-    return false; // position is controlled via the `position` prop
+    return true;
+  }
+
+  // Drag-to-move
+  function handleRetryDrop(args: { piece: { pieceType: string }; sourceSquare: string; targetSquare: string | null }): boolean {
+    setRetrySelected(null);
+    const { sourceSquare, targetSquare } = args;
+    if (sourceSquare && targetSquare != null) attemptRetryMove(sourceSquare, targetSquare);
+    return false; // board position is controlled via the `position` prop
+  }
+
+  // Click-to-move (tap piece, then tap destination) — essential on mobile
+  function handleRetrySquareClick(square: string) {
+    if (!retry || retrySolved || !prevForRetry?.fen) return;
+    const chess = new Chess(prevForRetry.fen);
+    const clicked = chess.get(square as Square);
+
+    if (!retrySelected) {
+      // first tap — select one of the side-to-move's pieces
+      if (clicked && clicked.color === chess.turn()) setRetrySelected(square);
+      return;
+    }
+    if (square === retrySelected) { setRetrySelected(null); return; } // tap again to deselect
+
+    // second tap — attempt the move; if illegal, maybe it's a re-select of another own piece
+    const moved = attemptRetryMove(retrySelected, square);
+    if (moved) {
+      setRetrySelected(null);
+    } else if (clicked && clicked.color === chess.turn()) {
+      setRetrySelected(square);
+    } else {
+      setRetrySelected(null);
+    }
   }
 
   // Keyboard navigation (disabled while drilling so ←/→ don't escape the retry)
@@ -576,7 +610,22 @@ export function GameReviewBoard({
       : [];
   const boardFen = retrying ? retry!.fen : pos.fen;
   const boardArrows = hideHints ? [] : retrying ? retryBestArrow : arrowsFinal;
-  const boardDraggable = retrying && !retrySolved;
+  const boardInteractive = retrying && !retrySolved;
+
+  // Highlight the selected piece + its legal targets during click-to-move
+  const retrySquareStyles: Record<string, React.CSSProperties> = {};
+  if (boardInteractive && retrySelected && prevForRetry?.fen) {
+    retrySquareStyles[retrySelected] = { backgroundColor: 'rgba(99, 102, 241, 0.5)' };
+    try {
+      const c = new Chess(prevForRetry.fen);
+      for (const m of c.moves({ square: retrySelected as Square, verbose: true })) {
+        retrySquareStyles[m.to] = {
+          background: 'radial-gradient(circle, rgba(99,102,241,0.55) 24%, transparent 26%)',
+        };
+      }
+    } catch { /* no legal moves */ }
+  }
+  const boardSquareStyles = retrying ? retrySquareStyles : squareStyles;
 
   return (
     <div className="flex flex-col gap-4">
@@ -644,9 +693,11 @@ export function GameReviewBoard({
                   position: boardFen,
                   boardOrientation,
                   arrows: boardArrows,
-                  squareStyles: retrying ? {} : squareStyles,
-                  allowDragging: boardDraggable,
-                  onPieceDrop: boardDraggable ? handleRetryDrop : undefined,
+                  squareStyles: boardSquareStyles,
+                  allowDragging: boardInteractive,
+                  onPieceDrop: boardInteractive ? handleRetryDrop : undefined,
+                  onSquareClick: boardInteractive ? (args: { square: string }) => handleRetrySquareClick(args.square) : undefined,
+                  onPieceClick: boardInteractive ? (args: { square: string | null }) => { if (args.square) handleRetrySquareClick(args.square); } : undefined,
                   boardStyle: {
                     borderRadius: '8px',
                     boxShadow: retrying
