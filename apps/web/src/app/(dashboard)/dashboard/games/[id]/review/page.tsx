@@ -107,8 +107,22 @@ function DeepAnalysisButton({ gameId, onDone }: { gameId: string; onDone: () => 
         const b = await r.json().catch(() => ({})) as { error?: string };
         throw new Error(b.error ?? `HTTP ${r.status}`);
       }
-      setState('done');
-      onDone();
+      // Deep analysis runs async on the worker (~1-2 min). The current board stays
+      // visible (it's in React state) while we poll for the refined results — only
+      // swap it in via onDone() once positions are re-populated.
+      const deadline = Date.now() + 5 * 60 * 1000;
+      while (Date.now() < deadline) {
+        await new Promise((res) => setTimeout(res, 4000));
+        const rev = await fetch(`/api/games/${gameId}/review`)
+          .then((res) => (res.ok ? res.json() : null))
+          .catch(() => null) as { analyzed?: boolean } | null;
+        if (rev?.analyzed) {
+          setState('done');
+          onDone();
+          return;
+        }
+      }
+      throw new Error('Deep analysis is taking longer than usual — refresh to view results.');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setState('error');
