@@ -283,6 +283,9 @@ export default function GameSummaryPage() {
   }, [gameId]);
 
   const triggerAnalysis = useCallback(async () => {
+    // Optimistically flip to 'queued' so the UI shows the loading screen
+    // immediately (and never flashes the stale 'failed' state on a retry).
+    setData((prev) => (prev ? { ...prev, analysisStatus: 'queued', ready: false } : prev));
     const res = await fetch(`/api/games/${gameId}/analyze`, { method: 'POST' });
     if (!res.ok) {
       const body = await res.json().catch(() => ({})) as { error?: string; detail?: string };
@@ -292,25 +295,28 @@ export default function GameSummaryPage() {
     }
   }, [gameId]);
 
-  // On mount: load, then trigger if needed
+  // On mount: load, then trigger if needed.
+  // 'none' = never analyzed, 'stale' = analyzed without positions (old system),
+  // 'failed' = a previous run errored — auto-retry it (the cause is usually transient).
   useEffect(() => {
     fetchSummary().then((d) => {
       if (!d) return;
-      // 'none' = never analyzed, 'stale' = analyzed without positions (old system)
-      // Both require a fresh analysis trigger
-      if ((d.analysisStatus === 'none' || d.analysisStatus === 'stale') && !triggered.current) {
+      if (
+        (d.analysisStatus === 'none' || d.analysisStatus === 'stale' || d.analysisStatus === 'failed') &&
+        !triggered.current
+      ) {
         triggered.current = true;
         triggerAnalysis();
       }
     });
   }, [fetchSummary, triggerAnalysis]);
 
-  // Poll every 3s until ready
+  // Poll every 3s until the analysis is ready or has failed
   useEffect(() => {
-    if (data?.ready) return; // already done, stop polling
+    if (data?.ready || data?.analysisStatus === 'failed') return;
     const t = setInterval(fetchSummary, 3000);
     return () => clearInterval(t);
-  }, [data?.ready, fetchSummary]);
+  }, [data?.ready, data?.analysisStatus, fetchSummary]);
 
   if (error) return (
     <div style={{ padding: '64px 24px', textAlign: 'center' }}>
@@ -325,19 +331,19 @@ export default function GameSummaryPage() {
         <ChevronLeft size={13} /> Back to Games
       </Link>
 
-      {!data || !data.ready ? (
-        <LoadingScreen status={data?.analysisStatus ?? 'none'} />
-      ) : data.analysisStatus === 'failed' ? (
+      {data?.ready ? (
+        <SummaryCard d={data} gameId={gameId} />
+      ) : data?.analysisStatus === 'failed' ? (
         <div style={{ padding: '24px', background: '#1c1f1e', borderRadius: 12, border: '1px solid #f87171', textAlign: 'center' }}>
           <div style={{ color: '#f87171', fontWeight: 700, marginBottom: 8 }}>Analysis failed</div>
           <div style={{ color: '#777', fontSize: 13, marginBottom: 16 }}>{data.analysisError ?? 'Unknown error'}</div>
-          <button type="button" onClick={() => { triggered.current = false; triggerAnalysis(); fetchSummary(); }}
+          <button type="button" onClick={() => { triggered.current = false; triggerAnalysis(); }}
             style={{ padding: '8px 20px', borderRadius: 8, background: '#f87171', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 }}>
             Retry
           </button>
         </div>
       ) : (
-        <SummaryCard d={data} gameId={gameId} />
+        <LoadingScreen status={data?.analysisStatus ?? 'none'} />
       )}
     </div>
   );
