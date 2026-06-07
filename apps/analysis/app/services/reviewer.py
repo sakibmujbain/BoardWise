@@ -196,7 +196,7 @@ async def review_game(
 
     # ── Persist summary + turning points ──
     await _save_summary_and_turning_points(
-        game_id, turning_points, accuracy, lessons, opening_name, db
+        game_id, turning_points, accuracy, lessons, opening_name, db, mode
     )
 
     return {
@@ -387,6 +387,7 @@ async def _save_summary_and_turning_points(
     lessons: list[str],
     opening_name: str | None,
     db: AsyncSession,
+    mode: str = "review",  # "review" or "deep_review"
 ) -> None:
     # Clear old turning points
     await db.execute(
