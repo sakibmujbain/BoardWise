@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { db } from '@chess/db';
 import { sql } from 'drizzle-orm';
+import { winPercent, moveAccuracy, gameAccuracy } from '@/lib/accuracy';
 
 // ── Phase boundaries ───────────────────────────────────────────────────────────
 const OPENING_END  = 20;
@@ -23,16 +24,7 @@ function phaseAccuracy(plies: Array<{ classification: string | null }>): number 
 // ── Win-percentage accuracy (Lichess/CAPS2 style) ────────────────────────────
 // Computed here from stored eval_cp so BOTH players get a real number and every
 // existing analyzed game is scored with the new formula (no re-analysis needed).
-function winPercent(cp: number): number {
-  const c = Math.max(-1000, Math.min(1000, cp));
-  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * c)) - 1);
-}
-
-function moveAccuracy(winBefore: number, winAfter: number): number {
-  const loss = Math.max(0, winBefore - winAfter);
-  return Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
-}
-
+// Formulas live in lib/accuracy.ts (shared with the client-side review tour).
 function computeAccuracy(
   positions: Array<{ ply: number; eval_cp: number }>,
   forWhite: boolean,
@@ -46,11 +38,7 @@ function computeAccuracy(
     const sign = forWhite ? 1 : -1;
     accs.push(moveAccuracy(winPercent(sign * prev.eval_cp), winPercent(sign * cur.eval_cp)));
   }
-  if (accs.length === 0) return null;
-  const mean = accs.reduce((a, b) => a + b, 0) / accs.length;
-  const safe = accs.map((a) => Math.max(a, 1));
-  const harmonic = safe.length / safe.reduce((s, a) => s + 1 / a, 0);
-  return Math.round(((mean + harmonic) / 2) * 10) / 10;
+  return gameAccuracy(accs);
 }
 
 export async function GET(

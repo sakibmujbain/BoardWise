@@ -6,7 +6,11 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import type { ReviewPosition, ChatArrow } from '@/components/ui/game-review-board';
 import { CoachChat, type CoachPersona } from '@/components/ui/coach-chat';
+import { KeyMomentsTour, type GuessResult } from '@/components/game-review/key-moments-tour';
 import { resolveOpeningName } from '@/lib/eco-names';
+
+// localStorage key for the "Show best moves" spoiler setting (Chess.com-style)
+const SHOW_BEST_KEY = 'boardwise_show_best_moves';
 
 const AUTO_OPENER: Record<CoachPersona, string> = {
   full: "Give me a coach's opening assessment of this game. Identify the 2-3 most important moments, navigate to the first key position, and tell me what I should have done differently. Keep it to 4-5 sentences per moment. End with one clear takeaway lesson.",
@@ -233,6 +237,27 @@ export default function GameReviewPage() {
   const [boardOrientation, setBoardOrientation] = useState<'white' | 'black'>('white');
   const [whatIfQuestion, setWhatIfQuestion] = useState('');
 
+  // ── Key Moments tour state ──────────────────────────────────────────────────
+  const [tourActive, setTourActive] = useState(false);
+  const [guessRequest, setGuessRequest] = useState<{ ply: number; token: number } | null>(null);
+  const [guessResult, setGuessResult] = useState<GuessResult | null>(null);
+  const guessToken = useRef(0);
+  // "Show best moves" user setting (spoiler control outside the tour)
+  const [showBest, setShowBest] = useState(true);
+
+  useEffect(() => {
+    // Client-only page: read ?tour=1 and the persisted spoiler setting directly.
+    setTourActive(new URLSearchParams(window.location.search).get('tour') === '1');
+    setShowBest(localStorage.getItem(SHOW_BEST_KEY) !== 'false');
+  }, []);
+
+  const toggleShowBest = () => {
+    setShowBest((v) => {
+      localStorage.setItem(SHOW_BEST_KEY, String(!v));
+      return !v;
+    });
+  };
+
   useEffect(() => {
     if (data?.playerColor) setBoardOrientation(data.playerColor);
   }, [data?.gameId, data?.playerColor]);
@@ -310,6 +335,26 @@ export default function GameReviewPage() {
           </h2>
         )}
         <div className="flex items-center gap-2 flex-wrap">
+          {!tourActive && (
+            <button
+              type="button"
+              onClick={() => setTourActive(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors"
+              title="Guided walkthrough of this game's key moments"
+            >
+              🎓 Key Moments
+            </button>
+          )}
+          {!tourActive && (
+            <button
+              type="button"
+              onClick={toggleShowBest}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              title="Toggle best-move arrows and lines (hide them to test yourself)"
+            >
+              {showBest ? '👁 Hide best moves' : '🙈 Show best moves'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setCoachVisible((v) => !v)}
@@ -335,6 +380,38 @@ export default function GameReviewPage() {
           />
         </div>
       </div>
+
+      {/* Key Moments tour — coach card pinned above the board (Chess.com style) */}
+      {tourActive && (
+        <div className={reviewExpanded ? 'shrink-0 px-3 pt-3' : 'mb-4'}>
+          <KeyMomentsTour
+            positions={data.positions}
+            playerColor={data.playerColor}
+            openingName={displayOpeningName}
+            originalAccuracy={data.summary?.accuracyLike ?? null}
+            guessResult={guessResult}
+            onGotoPly={(ply) => {
+              setCurrentPly(Math.max(0, Math.min(totalPlies, ply)));
+              setChatArrows([]);
+              setHighlightSquares([]);
+            }}
+            onRequestGuess={(ply) => {
+              guessToken.current += 1;
+              setGuessRequest({ ply, token: guessToken.current });
+            }}
+            onHighlight={setHighlightSquares}
+            onExplain={(question) => {
+              setCoachVisible(true);
+              setWhatIfQuestion(question);
+            }}
+            onExit={() => {
+              setTourActive(false);
+              setGuessRequest(null);
+              setHighlightSquares([]);
+            }}
+          />
+        </div>
+      )}
 
       <div
         className={
@@ -365,6 +442,10 @@ export default function GameReviewPage() {
               setHighlightSquares([]);
               setWhatIfQuestion(`What if I had played ${bestMoveSan} instead?`);
             }}
+            hideBestHints={tourActive || !showBest}
+            hideRetryPrompt={tourActive}
+            guessRequest={tourActive ? guessRequest : null}
+            onGuessResult={setGuessResult}
           />
         </div>
         <div
@@ -378,7 +459,7 @@ export default function GameReviewPage() {
           <CoachChat
             key={coachPersona}
             gameId={gameId}
-            autoOpenerPrompt={AUTO_OPENER[coachPersona]}
+            autoOpenerPrompt={tourActive ? undefined : AUTO_OPENER[coachPersona]}
             currentPly={currentPly}
             persona={coachPersona}
             onPersonaChange={setCoachPersona}

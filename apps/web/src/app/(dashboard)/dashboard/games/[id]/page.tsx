@@ -255,12 +255,27 @@ function SummaryCard({ d, gameId }: { d: SummaryResponse; gameId: string }) {
           </div>
         )}
 
-        {/* CTA */}
+        {/* CTA — guided Key Moments tour when there are mistakes to drill, plain browse otherwise */}
         <div style={{ padding: '16px 20px 20px' }}>
-          <button type="button" onClick={() => router.push(`/dashboard/games/${gameId}/review`)}
-            style={{ width: '100%', padding: '14px 0', borderRadius: 8, fontSize: 16, fontWeight: 800, background: '#4caf50', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 2px 16px rgba(76,175,80,0.35)' }}>
-            Start Review
-          </button>
+          {(() => {
+            const p = d.classifications?.player;
+            const hasMistakes = ((p?.blunder ?? 0) + (p?.mistake ?? 0)) > 0;
+            return (
+              <>
+                <button type="button"
+                  onClick={() => router.push(`/dashboard/games/${gameId}/review${hasMistakes ? '?tour=1' : ''}`)}
+                  style={{ width: '100%', padding: '14px 0', borderRadius: 8, fontSize: 16, fontWeight: 800, background: '#4caf50', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: 'inherit', boxShadow: '0 2px 16px rgba(76,175,80,0.35)' }}>
+                  Start Review
+                </button>
+                {hasMistakes && (
+                  <button type="button" onClick={() => router.push(`/dashboard/games/${gameId}/review`)}
+                    style={{ width: '100%', marginTop: 8, padding: '10px 0', borderRadius: 8, fontSize: 13, fontWeight: 600, background: 'transparent', color: '#9ca3af', border: '1px solid #2a2e2c', cursor: 'pointer', fontFamily: 'inherit' }}>
+                    Browse moves
+                  </button>
+                )}
+              </>
+            );
+          })()}
         </div>
       </div>
     </div>

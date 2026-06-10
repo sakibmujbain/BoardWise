@@ -40,6 +40,20 @@ interface GameReviewBoardProps {
   onBoardOrientationChange?: (orientation: 'white' | 'black') => void;
   /** When provided, blunder/mistake badges show a "What if?" button that calls this with (ply, bestMoveSan) */
   onWhatIf?: (ply: number, bestMoveSan: string) => void;
+  /** Hide all best-move spoilers (green arrow, "Best (that turn)" footer, best-line block).
+   *  Used by the Key Moments tour and the "Show best moves" user setting. */
+  hideBestHints?: boolean;
+  /** Hide the standalone "Try to find the best move" pill (tour drives guessing itself). */
+  hideRetryPrompt?: boolean;
+  /** Programmatic guess control: when token changes, start retry mode at `ply`
+   *  (the parent must also navigate externalCurrentPly to that ply). */
+  guessRequest?: { ply: number; token: number } | null;
+  /** Reports guess outcomes back to the parent (drives the tour's hint ladder). */
+  onGuessResult?: (result: {
+    ply: number;
+    status: 'correct' | 'wrong' | 'sameMove' | 'revealed' | 'exited';
+    attempts: number;
+  }) => void;
 }
 
 // ─── Classification config ────────────────────────────────────────────────────
@@ -366,6 +380,10 @@ export function GameReviewBoard({
   externalBoardOrientation,
   onBoardOrientationChange,
   onWhatIf,
+  hideBestHints = false,
+  hideRetryPrompt = false,
+  guessRequest = null,
+  onGuessResult,
 }: GameReviewBoardProps) {
   const [internalPly, setInternalPly] = useState(0);
   const [internalOrientation, setInternalOrientation] = useState<'white' | 'black'>(playerColor);
@@ -413,7 +431,8 @@ export function GameReviewBoard({
     const prevPos = positions[currentPly - 1];
     const bestForThatTurn = prevPos?.bestMoveUci;
     const isBest = playedUci && bestForThatTurn && playedUci === bestForThatTurn;
-    if (bestForThatTurn && bestForThatTurn.length >= 4) {
+    // Green best-move arrow is a spoiler — suppressed when hideBestHints is on.
+    if (!hideBestHints && bestForThatTurn && bestForThatTurn.length >= 4) {
       arrows.push({
         startSquare: bestForThatTurn.slice(0, 2),
         endSquare: bestForThatTurn.slice(2, 4),
@@ -431,7 +450,7 @@ export function GameReviewBoard({
       });
     }
   }
-  if (currentPly === 0 && pos.bestMoveUci && pos.bestMoveUci.length >= 4) {
+  if (!hideBestHints && currentPly === 0 && pos.bestMoveUci && pos.bestMoveUci.length >= 4) {
     arrows.push({
       startSquare: pos.bestMoveUci.slice(0, 2),
       endSquare: pos.bestMoveUci.slice(2, 4),
@@ -516,12 +535,17 @@ export function GameReviewBoard({
     setRetry({ atPly: currentPly, fen: prevForRetry.fen, status: 'active', attempts: 0 });
   }
 
-  function exitRetry() { setRetrySelected(null); setRetry(null); }
+  function exitRetry() {
+    if (retry) onGuessResult?.({ ply: retry.atPly, status: 'exited', attempts: retry.attempts });
+    setRetrySelected(null);
+    setRetry(null);
+  }
 
   function revealAnswer() {
     if (!prevForRetry?.fen || !prevForRetry.bestMoveUci) return;
     setRetrySelected(null);
     const after = applyUci(prevForRetry.fen, prevForRetry.bestMoveUci);
+    if (retry) onGuessResult?.({ ply: retry.atPly, status: 'revealed', attempts: retry.attempts });
     setRetry((r) => (r ? { ...r, fen: after ?? r.fen, status: 'revealed' } : r));
   }
 
@@ -538,15 +562,32 @@ export function GameReviewBoard({
     if (!move) return false;
 
     const playedUci = move.lan; // long algebraic == UCI (handles promotion e7e8q)
+    const atPly = retry.atPly;
     if (playedUci === prevForRetry.bestMoveUci) {
+      onGuessResult?.({ ply: atPly, status: 'correct', attempts: retry.attempts });
       setRetry((r) => (r ? { ...r, fen: chess.fen(), status: 'correct' } : r));
     } else if (playedMoveUci && playedUci === playedMoveUci) {
+      onGuessResult?.({ ply: atPly, status: 'sameMove', attempts: retry.attempts + 1 });
       setRetry((r) => (r ? { ...r, status: 'sameMove', attempts: r.attempts + 1 } : r));
     } else {
+      onGuessResult?.({ ply: atPly, status: 'wrong', attempts: retry.attempts + 1 });
       setRetry((r) => (r ? { ...r, status: 'wrong', attempts: r.attempts + 1 } : r));
     }
     return true;
   }
+
+  // Programmatic guess start (Key Moments tour). Fires once per token, and only
+  // once the parent has navigated the board to the requested ply.
+  const lastGuessToken = useRef<number | null>(null);
+  useEffect(() => {
+    if (!guessRequest) return;
+    if (lastGuessToken.current === guessRequest.token) return;
+    if (currentPly !== guessRequest.ply) return;
+    if (!canRetry || !prevForRetry?.fen) return;
+    lastGuessToken.current = guessRequest.token;
+    setRetrySelected(null);
+    setRetry({ atPly: guessRequest.ply, fen: prevForRetry.fen, status: 'active', attempts: 0 });
+  }, [guessRequest, currentPly, canRetry, prevForRetry?.fen]);
 
   // Drag-to-move
   function handleRetryDrop(args: { piece: { pieceType: string }; sourceSquare: string; targetSquare: string | null }): boolean {
@@ -612,8 +653,12 @@ export function GameReviewBoard({
   const boardArrows = hideHints ? [] : retrying ? retryBestArrow : arrowsFinal;
   const boardInteractive = retrying && !retrySolved;
 
-  // Highlight the selected piece + its legal targets during click-to-move
+  // Highlight the selected piece + its legal targets during click-to-move.
+  // Coach/tour highlightSquares (e.g. hint "look at this square") apply here too.
   const retrySquareStyles: Record<string, React.CSSProperties> = {};
+  highlightSquares.forEach((sq) => {
+    retrySquareStyles[sq] = { backgroundColor: 'rgba(245, 158, 11, 0.45)' };
+  });
   if (boardInteractive && retrySelected && prevForRetry?.fen) {
     retrySquareStyles[retrySelected] = { backgroundColor: 'rgba(99, 102, 241, 0.5)' };
     try {
@@ -661,7 +706,7 @@ export function GameReviewBoard({
                   onReveal={revealAnswer}
                   onExit={exitRetry}
                 />
-              ) : canRetry ? (
+              ) : canRetry && !hideRetryPrompt ? (
                 <button
                   type="button"
                   onClick={startRetry}
@@ -769,7 +814,7 @@ export function GameReviewBoard({
                   {formatEval(pos.evalCp, pos.isMate, pos.mateIn)}
                 </strong>
               </span>
-              {currentPly > 0 ? (() => {
+              {hideBestHints ? null : currentPly > 0 ? (() => {
                 const prevPos = positions[currentPly - 1];
                 const bestForTurn = prevPos?.bestMoveUci;
                 if (!bestForTurn) return null;
@@ -835,8 +880,9 @@ export function GameReviewBoard({
         </div>
       </div>
 
-      {/* Best line — for the turn we're viewing (previous position's PV when after a move) */}
-      {currentPly > 0 ? (() => {
+      {/* Best line — for the turn we're viewing (previous position's PV when after a move).
+          Spoiler: hidden in hint-free mode and while a guess is in progress. */}
+      {hideBestHints || (retrying && !retrySolved) ? null : currentPly > 0 ? (() => {
         const prevPos = positions[currentPly - 1];
         const pv = prevPos?.bestLinePv;
         return pv ? (
