@@ -17,8 +17,8 @@ from ..config import settings
 from ..services.engine import engine_manager, score_to_cp
 from ..services.position_selector import select_positions_for_fast
 
-
 # ─── Phase classification ─────────────────────────────────────────────────────
+
 
 def classify_phase(ply: int, board: chess.Board) -> str:
     """Heuristic phase: opening < ply 20, endgame when few pieces remain."""
@@ -32,7 +32,10 @@ def classify_phase(ply: int, board: chess.Board) -> str:
 
 # ─── Tactical pattern detection ───────────────────────────────────────────────
 
-def describe_tactical_pattern(board: chess.Board, played_move: chess.Move, best_move: chess.Move) -> str | None:
+
+def describe_tactical_pattern(
+    board: chess.Board, played_move: chess.Move, best_move: chess.Move
+) -> str | None:
     """Detect common tactical motifs that were missed."""
     board_after_best = board.copy()
     board_after_best.push(best_move)
@@ -52,6 +55,7 @@ def describe_tactical_pattern(board: chess.Board, played_move: chess.Move, best_
 
 
 # ─── Core analysis loop ───────────────────────────────────────────────────────
+
 
 async def analyze_opponent(
     username: str,
@@ -76,7 +80,9 @@ async def analyze_opponent(
     games_analyzed = 0
     all_evals_before: list[int] = []
     all_evals_after: list[int] = []
-    blunder_positions: list[dict[str, Any]] = []  # for Weakness Drill UI (camelCase keys for frontend)
+    blunder_positions: list[
+        dict[str, Any]
+    ] = []  # for Weakness Drill UI (camelCase keys for frontend)
     MAX_BLUNDER_POSITIONS = 25
 
     for game_idx, (pgn_text, color_str) in enumerate(zip(pgns, player_colors)):
@@ -84,7 +90,9 @@ async def analyze_opponent(
             continue
 
         try:
-            candidates = select_positions_for_fast(pgn_text, max_positions=settings.fast_max_positions)
+            candidates = select_positions_for_fast(
+                pgn_text, max_positions=settings.fast_max_positions
+            )
         except Exception as exc:
             print(f"[opponent_analyzer] PGN parse error game {game_idx}: {exc}")
             continue
@@ -235,6 +243,7 @@ async def analyze_opponent(
 
 
 # ─── DB persistence ───────────────────────────────────────────────────────────
+
 
 async def run_opponent_analysis(
     username: str,

@@ -40,9 +40,9 @@ class Settings(BaseSettings):
         # Also sslmode=require → ssl=require for asyncpg
         if isinstance(v, str):
             if v.startswith("postgres://"):
-                v = "postgresql+asyncpg://" + v[len("postgres://"):]
+                v = "postgresql+asyncpg://" + v[len("postgres://") :]
             elif v.startswith("postgresql://"):
-                v = "postgresql+asyncpg://" + v[len("postgresql://"):]
+                v = "postgresql+asyncpg://" + v[len("postgresql://") :]
             v = v.replace("sslmode=require", "ssl=require")
         return v
 
