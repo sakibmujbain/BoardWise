@@ -31,8 +31,8 @@ async function computeBreakdowns(userId: string, params: URLSearchParams) {
 
     const where = and(...conditions);
 
-    // By color
-    const byColor = await db
+    // Four independent aggregations — run in parallel.
+    const byColorQ = db
       .select({
         color: games.color,
         wins: sql<number>`count(*) filter (where result = 'win')::int`,
@@ -45,7 +45,7 @@ async function computeBreakdowns(userId: string, params: URLSearchParams) {
       .groupBy(games.color);
 
     // By time class
-    const byTimeClass = await db
+    const byTimeClassQ = db
       .select({
         timeClass: games.timeClass,
         wins: sql<number>`count(*) filter (where result = 'win')::int`,
@@ -60,7 +60,7 @@ async function computeBreakdowns(userId: string, params: URLSearchParams) {
       .orderBy(sql`count(*) desc`);
 
     // By opponent rating band (200-point buckets)
-    const byOpponentBand = await db
+    const byOpponentBandQ = db
       .select({
         band: sql<string>`((opponent_rating / 200) * 200)::text || '-' || (((opponent_rating / 200) * 200) + 199)::text`,
         bandMin: sql<number>`(opponent_rating / 200) * 200`,
@@ -75,7 +75,7 @@ async function computeBreakdowns(userId: string, params: URLSearchParams) {
       .orderBy(sql`(opponent_rating / 200) * 200`);
 
     // Top openings (by frequency, min 3 games)
-    const topOpenings = await db
+    const topOpeningsQ = db
       .select({
         openingName: games.openingName,
         eco: games.eco,
@@ -90,6 +90,13 @@ async function computeBreakdowns(userId: string, params: URLSearchParams) {
       .groupBy(games.openingName, games.eco, games.color)
       .orderBy(sql`count(*) desc`)
       .limit(10);
+
+    const [byColor, byTimeClass, byOpponentBand, topOpenings] = await Promise.all([
+      byColorQ,
+      byTimeClassQ,
+      byOpponentBandQ,
+      topOpeningsQ,
+    ]);
 
     return {
       byColor: byColor.map((c) => ({

@@ -353,7 +353,8 @@ async def _save_positions(game_id: str, positions: list[dict], db: AsyncSession)
         {"gid": game_id},
     )
 
-    for pos in positions:
+    if positions:
+        # executemany: one batched call instead of a round-trip per ply
         await db.execute(
             text("""
                 INSERT INTO analysis_positions
@@ -363,18 +364,21 @@ async def _save_positions(game_id: str, positions: list[dict], db: AsyncSession)
                   (gen_random_uuid(), :gid, :ply, :fen, :mp, :eval, :mate, :mateIn,
                    :bm, :pv, :cls)
             """),
-            {
-                "gid": game_id,
-                "ply": pos["ply"],
-                "fen": pos["fen"],
-                "mp": pos["move_played"],
-                "eval": pos["eval_cp"],
-                "mate": pos["is_mate"],
-                "mateIn": pos.get("mate_in"),
-                "bm": pos.get("best_move_uci"),
-                "pv": pos.get("best_line_pv"),
-                "cls": pos.get("classification"),
-            },
+            [
+                {
+                    "gid": game_id,
+                    "ply": pos["ply"],
+                    "fen": pos["fen"],
+                    "mp": pos["move_played"],
+                    "eval": pos["eval_cp"],
+                    "mate": pos["is_mate"],
+                    "mateIn": pos.get("mate_in"),
+                    "bm": pos.get("best_move_uci"),
+                    "pv": pos.get("best_line_pv"),
+                    "cls": pos.get("classification"),
+                }
+                for pos in positions
+            ],
         )
 
     await db.commit()
@@ -395,7 +399,7 @@ async def _save_summary_and_turning_points(
         {"gid": game_id},
     )
 
-    for tp in turning_points:
+    if turning_points:
         await db.execute(
             text("""
                 INSERT INTO analysis_turning_points
@@ -405,18 +409,21 @@ async def _save_summary_and_turning_points(
                   (gen_random_uuid(), :gid, :ply, :fen, :ebc, :eac, :scp,
                    :pm, :bm, :pv, :cat)
             """),
-            {
-                "gid": game_id,
-                "ply": tp["ply"],
-                "fen": tp["fen"],
-                "ebc": tp["eval_before_cp"],
-                "eac": tp["eval_after_cp"],
-                "scp": tp["swing_cp"],
-                "pm": tp["played_move_uci"],
-                "bm": tp["best_move_uci"],
-                "pv": tp["best_line_pv"],
-                "cat": tp["category"],
-            },
+            [
+                {
+                    "gid": game_id,
+                    "ply": tp["ply"],
+                    "fen": tp["fen"],
+                    "ebc": tp["eval_before_cp"],
+                    "eac": tp["eval_after_cp"],
+                    "scp": tp["swing_cp"],
+                    "pm": tp["played_move_uci"],
+                    "bm": tp["best_move_uci"],
+                    "pv": tp["best_line_pv"],
+                    "cat": tp["category"],
+                }
+                for tp in turning_points
+            ],
         )
 
     await db.execute(

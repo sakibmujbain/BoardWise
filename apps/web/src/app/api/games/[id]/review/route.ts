@@ -16,30 +16,31 @@ export async function GET(
   const { id } = await params;
   const userId = session.user.id;
 
-  // Verify ownership and get game metadata
-  const gameRows = await db.execute(sql`
-    SELECT g.id, g.color, g.result, g.opponent, g.player_rating, g.opponent_rating,
-           g.opening_name, g.end_time, g.eco,
-           asm.accuracy_like, asm.key_lessons, asm.opening_note
-    FROM games g
-    LEFT JOIN analysis_summary asm ON asm.game_id = g.id
-    WHERE g.id = ${id} AND g.user_id = ${userId}
-    LIMIT 1
-  `);
+  // Game metadata (ownership check) + per-ply positions in parallel.
+  // Positions are only returned if the ownership check passes below.
+  const [gameRows, positionRows] = await Promise.all([
+    db.execute(sql`
+      SELECT g.id, g.color, g.result, g.opponent, g.player_rating, g.opponent_rating,
+             g.opening_name, g.end_time, g.eco,
+             asm.accuracy_like, asm.key_lessons, asm.opening_note
+      FROM games g
+      LEFT JOIN analysis_summary asm ON asm.game_id = g.id
+      WHERE g.id = ${id} AND g.user_id = ${userId}
+      LIMIT 1
+    `),
+    db.execute(sql`
+      SELECT ply, fen, move_played, eval_cp, is_mate, mate_in,
+             best_move_uci, best_line_pv, classification
+      FROM analysis_positions
+      WHERE game_id = ${id}
+      ORDER BY ply ASC
+    `),
+  ]);
 
   const game = (gameRows as unknown as Record<string, unknown>[])[0];
   if (!game) {
     return NextResponse.json({ error: 'Game not found' }, { status: 404 });
   }
-
-  // Fetch per-ply positions
-  const positionRows = await db.execute(sql`
-    SELECT ply, fen, move_played, eval_cp, is_mate, mate_in,
-           best_move_uci, best_line_pv, classification
-    FROM analysis_positions
-    WHERE game_id = ${id}
-    ORDER BY ply ASC
-  `);
 
   const positions = (positionRows as unknown as Record<string, unknown>[]).map((r) => ({
     ply: r.ply as number,

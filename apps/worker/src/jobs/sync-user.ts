@@ -11,6 +11,27 @@ import { handleSyncHistory } from './sync-history';
 const INITIAL_SYNC_MONTHS = 6;
 import { createRedisConnection } from '../lib/redis';
 
+// Bulk-insert chunk size. Each game row binds ~17 params; postgres caps a
+// statement at 65534 bind params, so 500 rows stays far under the limit.
+const INSERT_CHUNK_SIZE = 500;
+
+/** Insert parsed games in bulk (chunked). Returns the number of new rows. */
+export async function insertGamesBulk(
+  parsedGames: NonNullable<ReturnType<typeof parseChesscomGame>>[],
+): Promise<number> {
+  let inserted = 0;
+  for (let i = 0; i < parsedGames.length; i += INSERT_CHUNK_SIZE) {
+    const chunk = parsedGames.slice(i, i + INSERT_CHUNK_SIZE);
+    const rows = await db
+      .insert(games)
+      .values(chunk)
+      .onConflictDoNothing({ target: [games.userId, games.platformGameId] })
+      .returning({ id: games.id });
+    inserted += rows.length;
+  }
+  return inserted;
+}
+
 async function invalidateUserCache(userId: string) {
   try {
     const redis = createRedisConnection();
@@ -22,9 +43,15 @@ async function invalidateUserCache(userId: string) {
       `dashboard:phases:${userId}:`,
       `dashboard:breakdowns:${userId}:`,
     ];
+    // SCAN instead of KEYS: non-blocking on the server and avoids the large
+    // O(N) replies that burn through Upstash quota.
     for (const prefix of prefixes) {
-      const keys = await redis.keys(`${prefix}*`);
-      if (keys.length > 0) await redis.del(...keys);
+      let cursor = '0';
+      do {
+        const [next, keys] = await redis.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', 100);
+        cursor = next;
+        if (keys.length > 0) await redis.del(...keys);
+      } while (cursor !== '0');
     }
     await redis.quit();
   } catch {
@@ -145,15 +172,7 @@ export async function handleSyncUser(syncRunId: string, userId: string, username
         .map((g) => parseChesscomGame(g, userId, username))
         .filter((g): g is NonNullable<typeof g> => g !== null);
 
-      for (const gameData of parsedGames) {
-        const [inserted] = await db
-          .insert(games)
-          .values(gameData)
-          .onConflictDoNothing({ target: [games.userId, games.platformGameId] })
-          .returning({ id: games.id });
-
-        if (inserted) totalNew++;
-      }
+      totalNew += await insertGamesBulk(parsedGames);
 
       // Live progress for the frontend (reads fetched_games on the running row)
       await db.update(syncRuns).set({ fetchedGames: totalFetched }).where(eq(syncRuns.id, syncRunId));

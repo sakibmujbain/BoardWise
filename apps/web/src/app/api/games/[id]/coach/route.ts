@@ -200,35 +200,39 @@ export async function POST(
       ? (body.persona as Persona)
       : 'full';
 
-  const gameRows = await db.execute(sql`
-    SELECT g.id, g.color, g.result, g.opponent, g.player_rating, g.opponent_rating,
-           g.opening_name, g.end_time, g.eco, g.time_class,
-           asm.accuracy_like, asm.key_lessons, asm.opening_note
-    FROM games g
-    LEFT JOIN analysis_summary asm ON asm.game_id = g.id
-    WHERE g.id = ${id} AND g.user_id = ${userId}
-    LIMIT 1
-  `);
+  // Three independent reads — run in parallel. Position/turning-point data is
+  // only used if the ownership check on the game row passes.
+  const [gameRows, positionRows, turningRows] = await Promise.all([
+    db.execute(sql`
+      SELECT g.id, g.color, g.result, g.opponent, g.player_rating, g.opponent_rating,
+             g.opening_name, g.end_time, g.eco, g.time_class,
+             asm.accuracy_like, asm.key_lessons, asm.opening_note
+      FROM games g
+      LEFT JOIN analysis_summary asm ON asm.game_id = g.id
+      WHERE g.id = ${id} AND g.user_id = ${userId}
+      LIMIT 1
+    `),
+    db.execute(sql`
+      SELECT ply, fen, move_played, eval_cp, is_mate, mate_in, classification, best_move_uci
+      FROM analysis_positions
+      WHERE game_id = ${id}
+      ORDER BY ply ASC
+    `),
+    db.execute(sql`
+      SELECT ply, fen, swing_cp, played_move_uci, best_move_uci, category
+      FROM analysis_turning_points
+      WHERE game_id = ${id}
+      ORDER BY swing_cp DESC
+      LIMIT 5
+    `),
+  ]);
+
   const game = (gameRows as unknown as Record<string, unknown>[])[0];
   if (!game) {
     return NextResponse.json({ error: 'Game not found' }, { status: 404 });
   }
 
-  const positionRows = await db.execute(sql`
-    SELECT ply, fen, move_played, eval_cp, is_mate, mate_in, classification, best_move_uci
-    FROM analysis_positions
-    WHERE game_id = ${id}
-    ORDER BY ply ASC
-  `);
   const positions = positionRows as unknown as PositionRow[];
-
-  const turningRows = await db.execute(sql`
-    SELECT ply, fen, swing_cp, played_move_uci, best_move_uci, category
-    FROM analysis_turning_points
-    WHERE game_id = ${id}
-    ORDER BY swing_cp DESC
-    LIMIT 5
-  `);
   const turningPoints = turningRows as unknown as TurningPointRow[];
 
   const summary = game.accuracy_like != null

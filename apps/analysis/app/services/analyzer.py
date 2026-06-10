@@ -242,7 +242,7 @@ async def _save_results(
         {"gid": game_id},
     )
 
-    for tp in turning_points:
+    if turning_points:
         await db.execute(
             text("""
                 INSERT INTO analysis_turning_points
@@ -251,18 +251,21 @@ async def _save_results(
                 VALUES (gen_random_uuid(), :game_id, :ply, :fen, :ebc, :eac, :scp,
                         :pm, :bm, :pv, :cat)
             """),
-            {
-                "game_id": game_id,
-                "ply": tp.ply,
-                "fen": tp.fen,
-                "ebc": tp.eval_before_cp,
-                "eac": tp.eval_after_cp,
-                "scp": tp.swing_cp,
-                "pm": tp.played_move_uci,
-                "bm": tp.best_move_uci,
-                "pv": tp.best_line_pv,
-                "cat": tp.category,
-            },
+            [
+                {
+                    "game_id": game_id,
+                    "ply": tp.ply,
+                    "fen": tp.fen,
+                    "ebc": tp.eval_before_cp,
+                    "eac": tp.eval_after_cp,
+                    "scp": tp.swing_cp,
+                    "pm": tp.played_move_uci,
+                    "bm": tp.best_move_uci,
+                    "pv": tp.best_line_pv,
+                    "cat": tp.category,
+                }
+                for tp in turning_points
+            ],
         )
 
     # Upsert summary — use cast() to avoid :: conflicting with SQLAlchemy :param syntax

@@ -55,14 +55,13 @@ export async function GET(request: NextRequest) {
 
     const where = and(...conditions);
 
-    const [countResult] = await db
+    // Count and page query are independent — run in parallel.
+    const countQ = db
       .select({ count: sql<number>`count(*)::int` })
       .from(games)
       .where(where);
 
-    const total = countResult?.count ?? 0;
-
-    const items = await db
+    const itemsQ = db
       .select({
         id: games.id,
         platformGameId: games.platformGameId,
@@ -85,6 +84,9 @@ export async function GET(request: NextRequest) {
       .orderBy(desc(games.endTime))
       .limit(pageSize)
       .offset(offset);
+
+    const [[countResult], items] = await Promise.all([countQ, itemsQ]);
+    const total = countResult?.count ?? 0;
 
     return NextResponse.json({
       items,

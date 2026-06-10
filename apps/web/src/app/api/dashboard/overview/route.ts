@@ -35,60 +35,69 @@ export async function GET(request: NextRequest) {
 async function computeOverview(userId: string, params: URLSearchParams) {
     const where = and(...buildConditions(userId, params));
 
-    // W/D/L counts
-    const resultCounts = await db
-      .select({
-        result: games.result,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(games)
-      .where(where)
-      .groupBy(games.result);
+    // All five reads are independent — run them in one parallel batch instead
+    // of eight sequential round-trips.
+    const [resultCounts, latestRatings, [firstGame], [lastGame], recentGames] =
+      await Promise.all([
+        // W/D/L counts
+        db
+          .select({
+            result: games.result,
+            count: sql<number>`count(*)::int`,
+          })
+          .from(games)
+          .where(where)
+          .groupBy(games.result),
+
+        // Latest rating per time class — one DISTINCT ON query instead of four
+        db
+          .selectDistinctOn([games.timeClass], {
+            timeClass: games.timeClass,
+            playerRating: games.playerRating,
+          })
+          .from(games)
+          .where(eq(games.userId, userId))
+          .orderBy(games.timeClass, desc(games.endTime)),
+
+        // Rating delta over filtered period (last rating minus first rating)
+        db
+          .select({ playerRating: games.playerRating, timeClass: games.timeClass })
+          .from(games)
+          .where(where)
+          .orderBy(games.endTime)
+          .limit(1),
+
+        db
+          .select({ playerRating: games.playerRating, timeClass: games.timeClass })
+          .from(games)
+          .where(where)
+          .orderBy(desc(games.endTime))
+          .limit(1),
+
+        // Recent form: last 20 games
+        db
+          .select({ result: games.result })
+          .from(games)
+          .where(eq(games.userId, userId))
+          .orderBy(desc(games.endTime))
+          .limit(20),
+      ]);
 
     const wins = resultCounts.find((r) => r.result === 'win')?.count ?? 0;
     const draws = resultCounts.find((r) => r.result === 'draw')?.count ?? 0;
     const losses = resultCounts.find((r) => r.result === 'loss')?.count ?? 0;
     const totalGames = wins + draws + losses;
 
-    // Latest rating per time class (most recent game's playerRating)
-    const timeClasses = ['bullet', 'blitz', 'rapid', 'daily'] as const;
-    const ratings: Record<string, number | null> = {};
-
-    for (const tc of timeClasses) {
-      const [latest] = await db
-        .select({ playerRating: games.playerRating })
-        .from(games)
-        .where(and(eq(games.userId, userId), eq(games.timeClass, tc)))
-        .orderBy(desc(games.endTime))
-        .limit(1);
-      ratings[tc] = latest?.playerRating ?? null;
-    }
-
-    // Rating delta over filtered period (last rating minus first rating)
-    const [firstGame] = await db
-      .select({ playerRating: games.playerRating, timeClass: games.timeClass })
-      .from(games)
-      .where(where)
-      .orderBy(games.endTime)
-      .limit(1);
-
-    const [lastGame] = await db
-      .select({ playerRating: games.playerRating, timeClass: games.timeClass })
-      .from(games)
-      .where(where)
-      .orderBy(desc(games.endTime))
-      .limit(1);
+    const ratings: Record<string, number | null> = {
+      bullet: null,
+      blitz: null,
+      rapid: null,
+      daily: null,
+    };
+    for (const row of latestRatings) ratings[row.timeClass] = row.playerRating;
 
     const ratingDelta =
       firstGame && lastGame ? lastGame.playerRating - firstGame.playerRating : 0;
-
-    // Recent form: last 20 games
-    const recentGames = await db
-      .select({ result: games.result })
-      .from(games)
-      .where(eq(games.userId, userId))
-      .orderBy(desc(games.endTime))
-      .limit(20);
 
     const recentWins = recentGames.filter((g) => g.result === 'win').length;
     const recentDraws = recentGames.filter((g) => g.result === 'draw').length;

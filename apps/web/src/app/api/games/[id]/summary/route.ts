@@ -63,31 +63,41 @@ export async function GET(
   const { id } = await params;
   const userId = session.user.id;
 
-  // ── Game metadata ────────────────────────────────────────────────────────────
-  const gameRows = await db.execute(sql`
-    SELECT g.id, g.color, g.result, g.opponent, g.player_rating, g.opponent_rating,
-           g.opening_name, g.pgn
-    FROM games g
-    WHERE g.id = ${id} AND g.user_id = ${userId}
-    LIMIT 1
-  `);
+  // This endpoint is polled every ~3s while an analysis runs, so it has to be
+  // cheap. One parallel batch: game metadata (+ stored accuracy via join), the
+  // latest job row, and the light position columns. Positions replace the old
+  // COUNT(*) check — the reviewer writes them in a single transaction, so the
+  // table is either empty or complete for a game.
+  const [gameRows, jobRows, posRows] = await Promise.all([
+    db.execute(sql`
+      SELECT g.id, g.color, g.result, g.opponent, g.player_rating, g.opponent_rating,
+             g.opening_name, g.pgn, asm.accuracy_like AS stored_accuracy
+      FROM games g
+      LEFT JOIN analysis_summary asm ON asm.game_id = g.id
+      WHERE g.id = ${id} AND g.user_id = ${userId}
+      LIMIT 1
+    `),
+    db.execute(sql`
+      SELECT status, error FROM analysis_jobs
+      WHERE game_id = ${id}
+      ORDER BY created_at DESC LIMIT 1
+    `),
+    db.execute(sql`
+      SELECT ply, eval_cp, is_mate, classification
+      FROM analysis_positions
+      WHERE game_id = ${id}
+      ORDER BY ply ASC
+    `),
+  ]);
+
   const game = (gameRows as unknown as Record<string, unknown>[])[0];
   if (!game) return NextResponse.json({ error: 'Game not found' }, { status: 404 });
 
-  // ── Analysis job status (latest row regardless of mode: fast or deep) ────────
-  const jobRows = await db.execute(sql`
-    SELECT status, error FROM analysis_jobs
-    WHERE game_id = ${id}
-    ORDER BY created_at DESC LIMIT 1
-  `);
   const job = (jobRows as unknown as Array<{ status: string; error: string | null }>)[0] ?? null;
 
-  // ── Count positions (source of truth for whether analysis is actually usable) ─
-  const posCountRows = await db.execute(sql`
-    SELECT COUNT(*)::int AS cnt FROM analysis_positions WHERE game_id = ${id}
-  `);
-  const posCount = Number((posCountRows as unknown as Array<{ cnt: number }>)[0]?.cnt ?? 0);
-  const hasPositions = posCount > 0;
+  type PosRow = { ply: number; eval_cp: number; is_mate: boolean; classification: string | null };
+  const positions = posRows as unknown as PosRow[];
+  const hasPositions = positions.length > 0;
 
   // Derive effective status:
   //   - If job shows 'completed' but positions are missing → 'stale'
@@ -114,16 +124,6 @@ export async function GET(
       accuracyLike: null,
     });
   }
-
-  // ── Full position data ───────────────────────────────────────────────────────
-  const posRows = await db.execute(sql`
-    SELECT ply, eval_cp, is_mate, classification
-    FROM analysis_positions
-    WHERE game_id = ${id}
-    ORDER BY ply ASC
-  `);
-  type PosRow = { ply: number; eval_cp: number; is_mate: boolean; classification: string | null };
-  const positions = posRows as unknown as PosRow[];
 
   const graph = positions.map((p) => ({
     ply: p.ply,
@@ -160,11 +160,9 @@ export async function GET(
     });
 
   // Accuracy — computed fresh from eval data for BOTH players (win-% formula).
-  // Falls back to the stored value only if there are no usable positions.
-  const sumRows = await db.execute(sql`
-    SELECT accuracy_like FROM analysis_summary WHERE game_id = ${id} LIMIT 1
-  `);
-  const storedAccuracy = (sumRows as unknown as Array<{ accuracy_like: number | null }>)[0]?.accuracy_like ?? null;
+  // Falls back to the stored value (joined into the game query) only if there
+  // are no usable positions.
+  const storedAccuracy = (game.stored_accuracy as number | null) ?? null;
   const accuracyLike = computeAccuracy(positions, playerIsWhite) ?? storedAccuracy;
   const opponentAccuracy = computeAccuracy(positions, !playerIsWhite);
 

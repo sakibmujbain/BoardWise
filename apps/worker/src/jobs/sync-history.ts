@@ -1,6 +1,5 @@
-import { db, games } from '@chess/db';
 import { chesscomClient } from '../lib/chesscom-client';
-import { parseChesscomGame } from './sync-user';
+import { parseChesscomGame, insertGamesBulk } from './sync-user';
 
 // Must match INITIAL_SYNC_MONTHS in sync-user.ts
 const INITIAL_SYNC_MONTHS = 6;
@@ -40,15 +39,7 @@ export async function handleSyncHistory(userId: string, username: string): Promi
         .map((g) => parseChesscomGame(g, userId, username))
         .filter((g): g is NonNullable<typeof g> => g !== null);
 
-      for (const gameData of parsedGames) {
-        const [inserted] = await db
-          .insert(games)
-          .values(gameData)
-          .onConflictDoNothing({ target: [games.userId, games.platformGameId] })
-          .returning({ id: games.id });
-
-        if (inserted) totalInserted++;
-      }
+      totalInserted += await insertGamesBulk(parsedGames);
     } catch (err) {
       // One bad archive shouldn't abort the whole backfill
       console.warn(`[sync-history] Skipping archive ${archiveUrl}:`, err instanceof Error ? err.message : err);

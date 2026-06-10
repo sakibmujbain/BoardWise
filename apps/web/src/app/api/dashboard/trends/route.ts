@@ -34,7 +34,7 @@ async function computeTrends(userId: string, params: URLSearchParams) {
     const where = and(...conditions);
 
     // Win rate by week
-    const weeklyStats = await db
+    const weeklyStatsQ = db
       .select({
         week: sql<string>`date_trunc('week', end_time)::date::text`,
         wins: sql<number>`count(*) filter (where result = 'win')::int`,
@@ -51,7 +51,7 @@ async function computeTrends(userId: string, params: URLSearchParams) {
       .orderBy(sql`date_trunc('week', end_time)`);
 
     // Win rate by month (for longer ranges)
-    const monthlyStats = await db
+    const monthlyStatsQ = db
       .select({
         month: sql<string>`date_trunc('month', end_time)::date::text`,
         wins: sql<number>`count(*) filter (where result = 'win')::int`,
@@ -66,11 +66,18 @@ async function computeTrends(userId: string, params: URLSearchParams) {
       .orderBy(sql`date_trunc('month', end_time)`);
 
     // Longest win/loss streak
-    const allResults = await db
+    const allResultsQ = db
       .select({ result: games.result })
       .from(games)
       .where(where)
       .orderBy(games.endTime);
+
+    // Three independent queries — run in parallel.
+    const [weeklyStats, monthlyStats, allResults] = await Promise.all([
+      weeklyStatsQ,
+      monthlyStatsQ,
+      allResultsQ,
+    ]);
 
     let longestWinStreak = 0;
     let longestLossStreak = 0;

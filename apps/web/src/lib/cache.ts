@@ -26,8 +26,13 @@ export async function getCached<T>(
 export async function invalidateByPrefix(prefix: string): Promise<void> {
   try {
     const redis = getRedis();
-    const keys = await redis.keys(`${prefix}*`);
-    if (keys.length > 0) await redis.del(...keys);
+    // SCAN instead of KEYS: non-blocking on the server, bounded reply sizes.
+    let cursor = '0';
+    do {
+      const [next, keys] = await redis.scan(cursor, 'MATCH', `${prefix}*`, 'COUNT', 100);
+      cursor = next;
+      if (keys.length > 0) await redis.del(...keys);
+    } while (cursor !== '0');
   } catch {
     // ignore
   }

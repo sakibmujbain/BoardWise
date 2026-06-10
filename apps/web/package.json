@@ -15,7 +15,6 @@
     "@chess/shared": "workspace:*",
     "@tailwindcss/postcss": "latest",
     "bcryptjs": "^3.0.3",
-    "bullmq": "^5.70.4",
     "chess.js": "^1.4.0",
     "class-variance-authority": "latest",
     "clsx": "latest",
