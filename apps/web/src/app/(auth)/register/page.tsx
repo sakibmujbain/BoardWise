@@ -18,12 +18,6 @@ function AuthLeft() {
       className="hidden md:flex flex-1 min-w-0 max-w-[520px] flex-col justify-center items-start relative h-full"
       style={{ padding: '80px 64px' }}
     >
-      <Link href="/" style={{
-        position: 'absolute', top: 32, left: 52,
-        fontSize: 12, color: '#86efac', textDecoration: 'none',
-        display: 'flex', alignItems: 'center', gap: 6, opacity: 0.7,
-      }}>← Back to Home</Link>
-
       {/* Logo */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 36 }}>
         <div style={{
@@ -80,10 +74,7 @@ function AuthLeft() {
 /** Mobile-only: compact header with logo + back */
 function AuthMobileHeader() {
   return (
-    <div className="md:hidden flex items-center justify-between w-full px-4 pt-4 pb-2 shrink-0">
-      <Link href="/" className="flex items-center gap-1.5 text-xs text-[#86efac] no-underline opacity-80">
-        ← Back
-      </Link>
+    <div className="md:hidden flex items-center justify-center w-full px-4 pt-4 pb-2 shrink-0">
       <div className="flex items-center gap-2">
         <div
           className="w-8 h-8 rounded-lg flex items-center justify-center text-lg font-black text-black"
