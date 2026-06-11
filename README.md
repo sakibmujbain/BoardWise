@@ -1,118 +1,168 @@
-# BoardWise
+<div align="center">
 
-> Personal chess analytics dashboard powered by Chess.com PubAPI and Stockfish 17 engine analysis.
+# ♞ BoardWise
 
-**Features:** Personal dashboard · Opening Doctor · Tilt & Time Coach · Match Recap Bot · Friends/Group Leaderboard
+### Understand your chess. Deeply.
 
----
+Turn your Chess.com history into a personal analytics coach — Stockfish-graded game reviews, an interactive "find the better move" tour, AI commentary, tilt detection, opponent scouting, and group leaderboards.
 
-## Table of Contents
+[![Next.js](https://img.shields.io/badge/Next.js-App_Router-000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
+[![Stockfish](https://img.shields.io/badge/Stockfish-17-769656?logo=chessdotcom&logoColor=white)](https://stockfishchess.org)
 
-1. [Prerequisites](#1-prerequisites)
-2. [Clone & Install](#2-clone--install)
-3. [Environment Variables](#3-environment-variables)
-4. [Start Infrastructure (Docker)](#4-start-infrastructure-docker)
-5. [Database Setup](#5-database-setup)
-6. [Run the App](#6-run-the-app)
-7. [Using the App](#7-using-the-app)
-8. [Project Structure](#8-project-structure)
-9. [Stopping Everything](#9-stopping-everything)
-10. [Troubleshooting](#10-troubleshooting)
+[**Live demo →**](https://boardwise.sakibmujbain.me)
+
+</div>
 
 ---
 
-## 1. Prerequisites
+## Overview
 
-Install the following on your machine before anything else.
+BoardWise links to your Chess.com account, syncs your entire game history, and analyzes it with the **Stockfish 17** engine to answer the question rating graphs never do: *why* you win and lose. It's a TypeScript + Python monorepo running entirely on free-tier infrastructure (Vercel · Neon · Upstash · Hugging Face Spaces).
 
-### Required
+The flagship feature is a **Chess.com-style Game Review**: every move is graded (brilliant → blunder), then a guided **Key Moments tour** walks you to each turning point, *hides the engine's answer*, and asks you to find the better move on the board — recalculating what your accuracy *would have been* if you had.
 
-| Tool | Version | Install |
-|------|---------|---------|
-| **Node.js** | v20 or higher (v22 recommended) | https://nodejs.org or use [nvm](https://github.com/nvm-sh/nvm) |
-| **pnpm** | v8 or higher | `npm install -g pnpm` |
-| **Docker** | v24 or higher | https://docs.docker.com/get-docker/ |
-| **Docker Compose** | v2.20 or higher | Included with Docker Desktop |
+---
 
-### Optional (for the Python analysis service)
+## Features
 
-| Tool | Version | Install |
-|------|---------|---------|
-| **Python** | v3.11 or higher | https://www.python.org or use [pyenv](https://github.com/pyenv/pyenv) |
-| **Stockfish** | v17 (v16 acceptable) | See [Stockfish install](#stockfish-install) below |
+### 📊 Personal analytics
+- **Dashboard** — ratings per time control, W/D/L, recent form, current streak, and a rating-trend chart.
+- **Trends** — win rate by week and month, longest win/loss streaks.
+- **Breakdowns** — performance sliced by color, time class, opponent rating band, and game phase (opening / middlegame / endgame).
+- **Openings** — your repertoire with win rates, recency-weighted scores, and per-opening "leak" detection (the move where your eval first drops).
 
-> **Note:** You can run Phases 0–2 (dashboard + game sync) without Python or Stockfish. The analysis service is only needed for game analysis and engine evaluation features (Phase 3+).
+### 🔍 Game Review & the Key Moments tour
+- **Per-move classification** from Stockfish (brilliant, best, excellent, good, inaccuracy, mistake, blunder) with an eval graph and accuracy for **both** players (Lichess/CAPS2-style win-percentage formula).
+- **Key Moments tour** — a guided walkthrough of the game's turning points. At each mistake the answer is hidden; you play the better move on the board (drag or tap), get a progressive **hint ladder** instead of the solution, and earn an **adjusted accuracy** score showing what you were capable of.
+- **Deep Analysis** — re-run any game at depth 20 on demand.
+- **Blunder / Weakness Drill** — your most-repeated mistakes served back as puzzles.
 
-### Stockfish Install
+### 🤖 AI Coach
+- Streams natural-language explanations while **driving the board** — jumping to positions, drawing arrows, and highlighting squares mid-sentence via an inline command protocol.
+- Switchable personas (tactical / opening / positional / full), message bookmarks, and a "what if I'd played the better move?" shortcut. Bring your own AI provider key, or use the server default.
 
-**Ubuntu/Debian:**
+### 🧘 Tilt & Time Coach
+- Detects your **tilt signature** — how win rate collapses after consecutive losses and as a session drags on — and surfaces personalized **Smart Stop Rules** (when to quit, your best hour, your strongest day).
+
+### 🎯 Opponent Scout
+- Scout any Chess.com player: BoardWise pulls their recent games, runs them through Stockfish, and reports favorite openings, blunder habits, and the phase where they fall apart — then an **AI battle plan** plus a weakness drill and prep chat.
+
+### 👥 Groups & social
+- Create groups with **weekly leaderboards** (games played, rating swings), an awards grid, a tilt leaderboard, and one-click scouting of members.
+- **Match Recaps** — automated weekly summaries of how you've been playing.
+
+---
+
+## Architecture
+
+A pnpm + Turborepo monorepo with three runtime services over a shared Postgres database.
+
+```mermaid
+flowchart LR
+    U[User] --> W["Web · Next.js<br/>(Vercel)"]
+    W -->|"queue rows"| DB[("PostgreSQL<br/>Neon")]
+    W <-->|"cache"| R[("Redis<br/>Upstash")]
+    WK["Worker · DB-polling<br/>(HF Spaces)"] -->|"FOR UPDATE SKIP LOCKED"| DB
+    WK -->|"sync"| CC["Chess.com PubAPI"]
+    WK -->|"HTTP"| AN["Analysis · FastAPI + Stockfish 17<br/>(HF Spaces)"]
+    AN -->|"per-ply evals"| DB
+    W -->|"stream"| AI["AI provider"]
+```
+
+**Design highlight — no Redis queue.** Instead of BullMQ holding idle Redis connections (which burned the Upstash free tier), the worker polls three Postgres tables for queued work using `FOR UPDATE SKIP LOCKED` for atomic, race-free claims. Redis is used purely as a response cache. This keeps the whole system inside free-tier limits while staying horizontally scalable.
+
+| Service | Stack | Role | Hosted on |
+|---------|-------|------|-----------|
+| `apps/web` | Next.js (App Router, RSC), Tailwind v4, NextAuth | UI + REST API | Vercel |
+| `apps/worker` | TypeScript, postgres.js | DB-polling job runner: game sync, analysis & opponent jobs | HF Spaces |
+| `apps/analysis` | Python 3.11, FastAPI, python-chess, Stockfish 17 | Engine evaluation & game review | HF Spaces |
+| `packages/db` | Drizzle ORM | Schema + migrations | — |
+| `packages/shared` | TypeScript, Zod | Shared types, constants, filters | — |
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+|-------|------------|
+| Frontend | Next.js (App Router), React, Tailwind CSS v4, Recharts, react-chessboard, chess.js |
+| Backend API | Next.js Route Handlers |
+| Auth | NextAuth.js (credentials + JWT, bcrypt) |
+| Jobs | Postgres-polling worker (`FOR UPDATE SKIP LOCKED`) — no message broker |
+| Database | PostgreSQL 16 + Drizzle ORM |
+| Cache | Redis (response cache only) |
+| Engine analysis | Python 3.11, FastAPI, python-chess, Stockfish 17 |
+| Tooling | pnpm workspaces, Turborepo, ESLint, Prettier, Ruff |
+
+---
+
+## Getting started
+
+### Prerequisites
+
+| Tool | Version | Notes |
+|------|---------|-------|
+| **Node.js** | ≥ 20 (22 recommended) | via [nvm](https://github.com/nvm-sh/nvm) |
+| **pnpm** | ≥ 8 | `npm install -g pnpm` |
+| **Docker** + Compose | 24 / 2.20+ | for local Postgres + Redis |
+| **Python** | ≥ 3.11 | *optional* — analysis service only |
+| **Stockfish** | 17 (16 OK) | *optional* — analysis service only |
+
+> The dashboard and game sync run **without** Python or Stockfish. The analysis service is only needed for engine evaluation, game review, and opponent scouting.
+
+<details>
+<summary>Installing Stockfish</summary>
+
 ```bash
+# Ubuntu/Debian
 sudo apt update && sudo apt install -y stockfish
-```
 
-**macOS:**
-```bash
+# macOS
 brew install stockfish
+
+# Windows — download from https://stockfishchess.org/download/ and note the .exe path
 ```
+</details>
 
-**Windows:**
-Download from https://stockfishchess.org/download/ and note the path to the `.exe`.
-
----
-
-## 2. Clone & Install
+### 1. Clone & install
 
 ```bash
-# Clone the repository
-git clone https://github.com/YOUR_USERNAME/boardwise.git
-cd boardwise
-
-# Install all workspace dependencies (web + worker + packages)
+git clone https://github.com/sakibmujbain/BoardWise.git
+cd BoardWise
 pnpm install
 ```
 
----
-
-## 3. Environment Variables
-
-Copy the example file and fill in your values:
+### 2. Configure environment
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and edit:
-
 ```env
-# PostgreSQL — leave as-is if using the Docker setup below
+# PostgreSQL & Redis — leave as-is for the Docker setup below
 DATABASE_URL=postgresql://chess:chess@localhost:5432/chess
-
-# Redis — leave as-is if using the Docker setup below
 REDIS_URL=redis://localhost:6379
 
-# NextAuth — MUST change NEXTAUTH_SECRET before any deployment
+# NextAuth — change the secret before deploying (openssl rand -base64 32)
 NEXTAUTH_SECRET=change-me-to-a-long-random-string
 NEXTAUTH_URL=http://localhost:3000
 
-# Python analysis service (only needed for Phase 3+ features)
+# Analysis service (optional — engine features only)
 ANALYSIS_SERVICE_URL=http://localhost:8000
-
-# Stockfish binary path (only needed for analysis service)
-# Linux:   /usr/games/stockfish
-# macOS:   /opt/homebrew/bin/stockfish
-# Windows: C:\path\to\stockfish.exe
 STOCKFISH_PATH=/usr/games/stockfish
 
-# Chess.com PubAPI — add your contact email for polite usage
+# Chess.com PubAPI — include a contact email for polite usage
 CHESSCOM_USER_AGENT="BoardWise/1.0 (your-email@example.com)"
+
+# AI Coach (optional) — server-side default key; users can also bring their own
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.5-flash
 ```
 
-> **Generate a secure `NEXTAUTH_SECRET`:**
-> ```bash
-> openssl rand -base64 32
-> ```
-
-Next, copy the `.env` into the apps that need it:
+Then propagate the env to the workspaces that need it:
 
 ```bash
 cp .env apps/web/.env.local
@@ -120,192 +170,113 @@ cp .env apps/worker/.env
 cp .env packages/db/.env
 ```
 
----
-
-## 4. Start Infrastructure (Docker)
-
-This starts **PostgreSQL 16** and **Redis 7** as background containers:
+### 3. Start infrastructure & migrate
 
 ```bash
-docker compose up postgres redis -d
+docker compose up postgres redis -d   # PostgreSQL 16 + Redis 7
+pnpm db:migrate                        # create tables
+pnpm db:seed                           # optional: dev@boardwise.local test user
 ```
 
-Verify both are healthy (should show `(healthy)` status):
+### 4. Run
 
 ```bash
-docker compose ps
-```
-
-Expected output:
-```
-NAME               IMAGE                STATUS
-chess-postgres-1   postgres:16-alpine   Up X seconds (healthy)
-chess-redis-1      redis:7-alpine       Up X seconds (healthy)
-```
-
----
-
-## 5. Database Setup
-
-Run the migrations to create all tables:
-
-```bash
-pnpm db:migrate
-```
-
-Optionally seed a test user (`dev@boardwise.local`):
-
-```bash
-pnpm db:seed
-```
-
----
-
-## 6. Run the App
-
-You need **two terminal windows** — one for the web server, one for the background worker.
-
-### Terminal 1 — Next.js Web App
-
-```bash
+# Terminal 1 — web app  → http://localhost:3000
 pnpm --filter @chess/web dev
-```
 
-The app will be available at **http://localhost:3000**
-
-### Terminal 2 — BullMQ Worker (game sync jobs)
-
-```bash
+# Terminal 2 — background worker (polls Postgres for sync/analysis/opponent jobs)
 pnpm --filter @chess/worker dev
-```
 
-The worker processes game sync and analysis jobs from the Redis queue.
-
-### Terminal 3 — Python Analysis Service *(optional — Phase 3+ only)*
-
-```bash
+# Terminal 3 — analysis service (optional, engine features)
 cd apps/analysis
-
-# Create a virtual environment
-python3 -m venv .venv
-source .venv/bin/activate         # Linux/macOS
-# .venv\Scripts\activate          # Windows
-
-# Install dependencies
+python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-
-# Start the service
 uvicorn app.main:app --reload --port 8000
 ```
 
----
+### 5. Use it
 
-## 7. Using the App
-
-1. Open **http://localhost:3000**
-2. Click **Get Started** and create an account
-3. Log in and go to **Settings**
-4. Enter your **Chess.com username** and click **Link**
-5. Go to **Games** and click **Sync Games**
-6. Your games will import in the background (watch Terminal 2 for progress)
-7. Once synced, browse your games with filters (time class, result, color, opening)
+1. Open **http://localhost:3000**, create an account, and log in.
+2. Go to **Settings** → enter your **Chess.com username** → **Link**.
+3. Open **Games** → **Sync** (watch Terminal 2 for progress).
+4. Open any game → **Start Review** to launch the Key Moments tour.
 
 ---
 
-## 8. Project Structure
+## Project structure
 
 ```
 boardwise/
 ├── apps/
-│   ├── web/              Next.js 16 — UI + REST API (port 3000)
-│   ├── worker/           BullMQ consumers — sync & analysis jobs
-│   └── analysis/         Python FastAPI + Stockfish engine (port 8000)
+│   ├── web/              Next.js — UI + REST API (port 3000)
+│   ├── worker/           DB-polling job runner (sync, analysis, opponent)
+│   └── analysis/         Python FastAPI + Stockfish 17 (port 8000)
 ├── packages/
 │   ├── db/               Drizzle ORM schema + migrations
 │   └── shared/           Shared TypeScript types, Zod schemas, constants
-├── docker-compose.yml    PostgreSQL + Redis containers
-├── .env.example          Environment variable template
-├── BUILD_TRACKER.md      Phase-by-phase build progress
-└── pnpm-workspace.yaml   Monorepo workspace config
+├── docker-compose.yml        local PostgreSQL + Redis
+├── docker-compose.prod.yml   production overrides (Caddy, resource limits)
+├── turbo.json                Turborepo pipeline
+└── pnpm-workspace.yaml
 ```
+
+## Common scripts
+
+| Command | What it does |
+|---------|--------------|
+| `pnpm dev` | Run all apps via Turborepo |
+| `pnpm build` | Build all workspaces |
+| `pnpm lint` | Lint everything |
+| `pnpm db:migrate` | Apply database migrations |
+| `pnpm db:seed` | Seed a dev user |
+| `pnpm db:studio` | Open Drizzle Studio |
 
 ---
 
-## 9. Stopping Everything
+## Deployment
 
-```bash
-# Stop the Next.js server: Ctrl+C in Terminal 1
-# Stop the worker:         Ctrl+C in Terminal 2
-# Stop the analysis:       Ctrl+C in Terminal 3
+Production runs across managed free tiers:
 
-# Stop Docker containers (keeps your data)
-docker compose down
+- **Web** → Vercel (auto-deploys on push to `main`).
+- **Worker** & **Analysis** → Hugging Face Spaces (Docker, port 7860).
+- **Database** → Neon (serverless Postgres).
+- **Cache** → Upstash (serverless Redis).
 
-# Stop Docker containers AND delete all data (full reset)
-docker compose down -v
-```
+A `docker-compose.prod.yml` with a Caddy reverse proxy and resource limits is included for self-hosting the full stack on a single host.
 
 ---
 
-## 10. Troubleshooting
+## Troubleshooting
 
-### `pnpm install` fails
-Make sure Node.js is v20+:
+<details>
+<summary><b>Games don't appear after syncing</b></summary>
+
+Make sure the **worker** (Terminal 2) is running — the web app only inserts a queued `sync_runs` row; the worker polls Postgres and does the actual import.
+</details>
+
+<details>
+<summary><b><code>pnpm db:migrate</code> — connection refused</b></summary>
+
+The database container isn't ready. Check `docker compose ps` shows postgres `(healthy)`, then retry.
+</details>
+
+<details>
+<summary><b>Port 3000 or 5432 already in use</b></summary>
+
 ```bash
-node --version   # must be >= 20
+kill $(lsof -t -i:3000)                 # free port 3000
+# or remap Postgres in docker-compose.yml:  "5433:5432"  and update DATABASE_URL
 ```
-If using nvm: `nvm install 22 && nvm use 22`
+</details>
 
-### `docker compose up` fails
-Make sure Docker Desktop is running (check system tray), then retry.
+<details>
+<summary><b>Analysis / game review never completes</b></summary>
 
-### `pnpm db:migrate` — connection refused
-The database container isn't ready yet. Wait a few seconds and retry:
-```bash
-docker compose ps   # check postgres shows (healthy)
-pnpm db:migrate
-```
-
-### `Module not found: Can't resolve 'zod'` or similar
-A new dependency was added. Re-run install and restart the dev server:
-```bash
-pnpm install
-# Then restart Terminal 1
-```
-
-### Port 3000 already in use
-```bash
-# Kill whatever is on port 3000
-kill $(lsof -t -i:3000)
-# Or run on a different port
-pnpm --filter @chess/web dev -- --port 3001
-```
-
-### Port 5432 already in use (local PostgreSQL conflict)
-Either stop your local Postgres service, or change the Docker port mapping in `docker-compose.yml`:
-```yaml
-ports:
-  - "5433:5432"   # use 5433 on host instead
-```
-Then update `DATABASE_URL` in `.env` to use `localhost:5433`.
-
-### Games not appearing after sync
-Make sure the **worker** (Terminal 2) is running — it's the one that processes sync jobs from the Redis queue. The web server only enqueues the job; the worker does the actual work.
-
-### Chess.com username not found
-Chess.com usernames are case-insensitive but must exist. Try searching at https://www.chess.com/member/USERNAME to confirm.
+The analysis service (Terminal 3) must be running and reachable at `ANALYSIS_SERVICE_URL`, with Stockfish installed at `STOCKFISH_PATH`.
+</details>
 
 ---
 
-## Tech Stack
+## License & credits
 
-| Layer | Technology |
-|-------|------------|
-| Frontend | Next.js 16, React, Tailwind CSS |
-| Backend API | Next.js Route Handlers |
-| Auth | NextAuth v4 (credentials + JWT) |
-| Job Queue | BullMQ + Redis 7 |
-| Database | PostgreSQL 16 + Drizzle ORM |
-| Analysis | Python 3.12, FastAPI, python-chess, Stockfish 17 |
-| Package Manager | pnpm v10 (monorepo) |
-| Task Runner | Turborepo |
+Built by **Sakib Mujbain**. Game data via the [Chess.com Public API](https://www.chess.com/news/view/published-data-api); engine analysis by [Stockfish](https://stockfishchess.org). © 2026 Sakib Mujbain.
