@@ -1,5 +1,5 @@
 import { db, games, syncRuns, chessAccounts } from '@chess/db';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, sql } from 'drizzle-orm';
 import {
   CHESSCOM_RESULT_MAP,
   type ChesscomGame,
@@ -9,7 +9,41 @@ import { handleSyncHistory } from './sync-history';
 
 // Archives fetched on first sync (most recent N months only).
 const INITIAL_SYNC_MONTHS = 6;
+// How many recent un-analyzed games to auto-queue for Stockfish review after a
+// sync. Bounded so the single free-tier engine isn't overwhelmed; the backlog
+// is covered progressively across syncs. Populates Game Review, dashboard
+// accuracy, opening leaks, and the blunder/weakness drill without the user
+// having to open each game manually.
+const AUTO_ANALYZE_COUNT = 12;
 import { createRedisConnection } from '../lib/redis';
+
+/**
+ * Queue the N most recent games that have no analysis yet (and no existing job)
+ * for the DB-polling worker to analyze. Best-effort — never blocks/fails a sync.
+ */
+async function queueRecentForAnalysis(userId: string): Promise<number> {
+  try {
+    const rows = await db.execute(sql`
+      INSERT INTO analysis_jobs (id, game_id, mode, status)
+      SELECT gen_random_uuid(), g.id, 'fast', 'queued'
+      FROM games g
+      LEFT JOIN analysis_summary asm ON asm.game_id = g.id
+      LEFT JOIN analysis_jobs aj ON aj.game_id = g.id AND aj.mode = 'fast'
+      WHERE g.user_id = ${userId}
+        AND g.pgn IS NOT NULL
+        AND asm.game_id IS NULL
+        AND aj.id IS NULL
+      ORDER BY g.end_time DESC
+      LIMIT ${AUTO_ANALYZE_COUNT}
+      ON CONFLICT (game_id, mode) DO NOTHING
+      RETURNING game_id
+    `);
+    return (rows as unknown as unknown[]).length;
+  } catch (err) {
+    console.error('[sync] auto-analyze queue failed:', err instanceof Error ? err.message : err);
+    return 0;
+  }
+}
 
 // Bulk-insert chunk size. Each game row binds ~17 params; postgres caps a
 // statement at 65534 bind params, so 500 rows stays far under the limit.
@@ -190,6 +224,11 @@ export async function handleSyncUser(syncRunId: string, userId: string, username
 
     console.log(`[sync] Completed for ${username}: ${totalFetched} fetched, ${totalNew} new`);
     if (totalNew > 0) await invalidateUserCache(userId);
+
+    // Auto-queue a bounded batch of recent un-analyzed games for Stockfish review,
+    // so drills / accuracy / opening leaks populate without opening each game.
+    const queued = await queueRecentForAnalysis(userId);
+    if (queued > 0) console.log(`[sync] Auto-queued ${queued} game(s) for analysis`);
 
     // On first sync: backfill older archives in the background (no analysis queued).
     // Runs within this worker process — doesn't block the poll loop's next tick
