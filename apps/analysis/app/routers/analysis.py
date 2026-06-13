@@ -82,6 +82,9 @@ async def review_game_endpoint(
     return {
         "game_id": game_id,
         "positions_analyzed": result["positions_analyzed"],
+        # Include the derived turning points so callers (and the worker log) see
+        # the real count instead of always reporting 0.
+        "turning_points": result["turning_points"],
         "mode": "deep" if deep else "standard",
         "depth": depth,
         "status": "completed",
