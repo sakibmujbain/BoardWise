@@ -115,7 +115,7 @@ export default function RegisterPage() {
       if (!res.ok) { setError(data.error || 'Registration failed'); setLoading(false); return; }
       const signInRes = await signIn('credentials', { email, password, redirect: false });
       if (signInRes?.error) router.push('/login');
-      else { router.push('/dashboard'); router.refresh(); }
+      else { router.push('/onboarding'); router.refresh(); }
     } catch { setError('Something went wrong. Please try again.'); setLoading(false); }
   }
 

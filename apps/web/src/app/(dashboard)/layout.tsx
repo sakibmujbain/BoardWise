@@ -1,6 +1,25 @@
+import { redirect } from 'next/navigation';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+import { db, chessAccounts } from '@chess/db';
+import { eq } from 'drizzle-orm';
 import { Sidebar } from '@/components/sidebar';
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  // First-run guard: a user with no linked Chess.com account is sent to
+  // onboarding (the whole dashboard is data-driven and useless without one).
+  // Once linked, they never hit this again. Settings remains for later changes.
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) redirect('/login');
+
+  const [account] = await db
+    .select({ id: chessAccounts.id })
+    .from(chessAccounts)
+    .where(eq(chessAccounts.userId, session.user.id))
+    .limit(1);
+
+  if (!account) redirect('/onboarding');
+
   return (
     <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: '#060a08', position: 'relative' }}>
       {/* Chess grid background */}
