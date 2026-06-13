@@ -15,6 +15,17 @@ function dailyKey(userId: string) {
   return `opponent:daily:${userId}:${today}`;
 }
 
+// Run a Redis op but never let a Redis outage / quota-exhaustion break the
+// request — fall back to a permissive default so the feature degrades (skips
+// the lock / daily limit / cooldown) instead of 500-ing.
+async function safeRedis<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await fn();
+  } catch {
+    return fallback;
+  }
+}
+
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ username: string }> },
@@ -31,10 +42,12 @@ export async function POST(
 
   const redis = getRedis();
 
-  // Distributed lock prevents two simultaneous requests from both passing
-  // the in-flight DB check before either has inserted the DB row.
+  // Distributed lock prevents two simultaneous requests from both passing the
+  // in-flight DB check before either inserts the row. Fail-open: if Redis is
+  // unavailable, `safeRedis` returns 'OK' so we proceed — the DB in-flight
+  // check + upsert below still prevent double-queuing.
   const lockKey = `opponent:lock:${uname}`;
-  const locked = await redis.set(lockKey, '1', 'EX', 30, 'NX');
+  const locked = await safeRedis(() => redis.set(lockKey, '1', 'EX', 30, 'NX'), 'OK');
   if (!locked) {
     return NextResponse.json(
       { error: `Analysis for ${uname} is already being queued. Please wait.`, cooldown: true },
@@ -43,13 +56,14 @@ export async function POST(
   }
 
   try {
-    // INCR atomically first to avoid race condition on the daily limit.
+    // INCR atomically first to avoid a race on the daily limit. If Redis is
+    // down, newCount falls back to 0 so the limit is skipped (fail-open).
     const dKey = dailyKey(userId);
-    const newCount = await redis.incr(dKey);
-    if (newCount === 1) await redis.expire(dKey, 60 * 60 * 26);
+    const newCount = await safeRedis(() => redis.incr(dKey), 0);
+    if (newCount === 1) await safeRedis(() => redis.expire(dKey, 60 * 60 * 26), 0);
 
     if (newCount > DAILY_LIMIT) {
-      await redis.decr(dKey);
+      await safeRedis(() => redis.decr(dKey), 0);
       return NextResponse.json(
         {
           error: `Daily limit reached. You can run ${DAILY_LIMIT} opponent analyses per day.`,
@@ -60,9 +74,9 @@ export async function POST(
     }
 
     const cooldownKey = `opponent:cooldown:${uname}`;
-    const cooldownHit = await redis.get(cooldownKey);
+    const cooldownHit = await safeRedis(() => redis.get(cooldownKey), null);
     if (cooldownHit) {
-      await redis.decr(dKey);
+      await safeRedis(() => redis.decr(dKey), 0);
       return NextResponse.json(
         {
           error: `${uname} was analyzed recently. Refresh available in ${CACHE_HOURS}h.`,
@@ -80,7 +94,7 @@ export async function POST(
       LIMIT 1
     `);
     if ((inFlight as unknown[]).length) {
-      await redis.decr(dKey);
+      await safeRedis(() => redis.decr(dKey), 0);
       return NextResponse.json(
         { error: `Analysis for ${uname} is already in progress. Poll status to check.`, cooldown: true },
         { status: 409 },
@@ -100,7 +114,7 @@ export async function POST(
 
     await invalidateByPrefix(`opponent:battleplan:${uname}:`);
 
-    await redis.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1');
+    await safeRedis(() => redis.setex(cooldownKey, 60 * 60 * CACHE_HOURS, '1'), null);
 
     return NextResponse.json({
       queued: true,
@@ -109,7 +123,7 @@ export async function POST(
       message: `Stockfish analysis queued for ${uname}. Poll status to check progress.`,
     });
   } finally {
-    await redis.del(lockKey);
+    await safeRedis(() => redis.del(lockKey), 0);
   }
 }
 
