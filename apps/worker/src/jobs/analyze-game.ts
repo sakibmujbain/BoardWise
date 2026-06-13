@@ -1,3 +1,5 @@
+import { analysisAuthHeaders } from '../lib/analysis-auth';
+
 const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL;
 if (!ANALYSIS_SERVICE_URL) throw new Error('ANALYSIS_SERVICE_URL env var is required');
 
@@ -11,6 +13,7 @@ export async function handleAnalyzeGame(gameId: string, mode: 'fast' | 'deep'): 
 
   const response = await fetch(url, {
     method: 'POST',
+    headers: analysisAuthHeaders(),
     signal: AbortSignal.timeout(210_000),
   });
 

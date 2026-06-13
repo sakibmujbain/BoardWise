@@ -2,7 +2,7 @@ import time
 import traceback
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -40,8 +40,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(analysis_router)
-app.include_router(opponent_router)
+async def require_token(authorization: str | None = Header(default=None)):
+    """Reject /analyze/* calls without the shared secret. If ANALYSIS_TOKEN is
+    unset (local dev), auth is skipped. /health stays open for HF healthchecks."""
+    expected = settings.token
+    if not expected:
+        return
+    if authorization != f"Bearer {expected}":
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+app.include_router(analysis_router, dependencies=[Depends(require_token)])
+app.include_router(opponent_router, dependencies=[Depends(require_token)])
 
 
 @app.exception_handler(Exception)

@@ -1,4 +1,5 @@
 import { PUBAPI_BASE_URL } from '@chess/shared';
+import { analysisAuthHeaders } from '../lib/analysis-auth';
 
 const ANALYSIS_SERVICE_URL = process.env.ANALYSIS_SERVICE_URL;
 if (!ANALYSIS_SERVICE_URL) throw new Error('ANALYSIS_SERVICE_URL env var is required');
@@ -63,7 +64,7 @@ export async function handleAnalyzeOpponent(username: string, platform: string, 
     `${ANALYSIS_SERVICE_URL}/analyze/opponent/${encodeURIComponent(username.toLowerCase())}`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...analysisAuthHeaders() },
       body: JSON.stringify({ platform, pgns, player_colors: colors }),
     },
   );

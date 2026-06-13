@@ -38,6 +38,14 @@ export async function GET(
 
   if (!username) return NextResponse.json({ error: 'Username required' }, { status: 400 });
 
+  // Verify the group belongs to the requester (prevents scouting other users' groups)
+  const ownerCheck = await db.execute(sql`
+    SELECT id FROM groups WHERE id = ${groupId} AND owner_user_id = ${session.user.id}
+  `);
+  if (!(ownerCheck as unknown[]).length) {
+    return NextResponse.json({ error: 'Group not found' }, { status: 404 });
+  }
+
   // Verify membership of group
   const memberCheck = await db.execute(sql`
     SELECT id FROM group_members WHERE group_id = ${groupId} AND lower(username) = ${username.toLowerCase()}

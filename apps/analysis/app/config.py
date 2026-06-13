@@ -31,6 +31,10 @@ class Settings(BaseSettings):
 
     frontend_url: str = "http://localhost:3000"
 
+    # Shared secret required on /analyze/* calls (set ANALYSIS_TOKEN on both the
+    # worker and this service). Empty = unauthenticated (local dev only).
+    token: str = ""
+
     model_config = {"env_prefix": "ANALYSIS_", "env_file": ".env"}
 
     @field_validator("database_url", mode="before")
