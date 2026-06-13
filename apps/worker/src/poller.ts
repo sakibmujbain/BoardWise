@@ -154,28 +154,46 @@ async function maybeHeartbeat(): Promise<void> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export async function runPoller(): Promise<void> {
-  console.log('[poller] DB-polling job runner started');
-  // Fire an immediate heartbeat to wake the analysis service on boot
-  lastHeartbeat = 0;
-
+// Fast lane: user-facing sync (+ heartbeat). Kept off the engine lane so an
+// onboarding sync is never stuck behind a backlog of slow analysis jobs.
+async function syncLane(): Promise<void> {
   while (running) {
     try {
       await maybeHeartbeat();
-
-      // Process one job per category per tick. Returns true if work was done —
-      // if anything ran, loop again immediately (no sleep) to drain the queue fast.
-      const didWork =
-        (await processAnalysisJob()) ||
-        (await processSyncJob()) ||
-        (await processOpponentJob());
-
+      const didWork = await processSyncJob();
       if (!didWork) await sleep(POLL_INTERVAL_MS);
     } catch (err) {
-      console.error('[poller] loop error:', err instanceof Error ? err.message : err);
+      console.error('[poller] sync lane error:', err instanceof Error ? err.message : err);
       await sleep(POLL_INTERVAL_MS);
     }
   }
+}
+
+// Slow lane: engine-bound work (game review + opponent analysis). These share a
+// single lane so we never fire two requests at the single Stockfish engine at
+// once; analysis is prioritized over opponent within the lane.
+async function workLane(): Promise<void> {
+  while (running) {
+    try {
+      const didWork = (await processAnalysisJob()) || (await processOpponentJob());
+      if (!didWork) await sleep(POLL_INTERVAL_MS);
+    } catch (err) {
+      console.error('[poller] work lane error:', err instanceof Error ? err.message : err);
+      await sleep(POLL_INTERVAL_MS);
+    }
+  }
+}
+
+export async function runPoller(): Promise<void> {
+  console.log('[poller] DB-polling job runner started (sync + work lanes)');
+  // Fire an immediate heartbeat to wake the analysis service on boot
+  lastHeartbeat = 0;
+
+  // Two concurrent lanes in one process. Analysis is an awaited HTTP call, so
+  // the event loop stays free during it — a pending sync is claimed and run
+  // within a poll tick even while the analysis queue is draining. Claims use
+  // FOR UPDATE SKIP LOCKED, so the lanes can never grab the same row.
+  await Promise.all([syncLane(), workLane()]);
 }
 
 export function stopPoller(): void {
