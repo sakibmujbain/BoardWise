@@ -40,6 +40,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 async def require_token(authorization: str | None = Header(default=None)):
     """Reject /analyze/* calls without the shared secret. If ANALYSIS_TOKEN is
     unset (local dev), auth is skipped. /health stays open for HF healthchecks."""
