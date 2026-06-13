@@ -66,9 +66,15 @@ export async function insertGamesBulk(
   return inserted;
 }
 
+// Best-effort: clear the web app's cached dashboard slices so a sync's new games
+// show immediately. Non-critical — caches carry a ~5-min TTL, so if the worker
+// can't reach Redis (e.g. HF egress timeout) we just let them expire. Connection
+// fails fast and never retries (see createRedisConnection), so this can't stall
+// the sync or flood logs. Fire-and-forget at the call site.
 async function invalidateUserCache(userId: string) {
+  const redis = createRedisConnection();
   try {
-    const redis = createRedisConnection();
+    await redis.connect(); // lazyConnect — rejects fast on timeout, caught below
     const prefixes = [
       `tilt:${userId}:`,
       `openings:${userId}:`,
@@ -77,8 +83,6 @@ async function invalidateUserCache(userId: string) {
       `dashboard:phases:${userId}:`,
       `dashboard:breakdowns:${userId}:`,
     ];
-    // SCAN instead of KEYS: non-blocking on the server and avoids the large
-    // O(N) replies that burn through Upstash quota.
     for (const prefix of prefixes) {
       let cursor = '0';
       do {
@@ -87,9 +91,10 @@ async function invalidateUserCache(userId: string) {
         if (keys.length > 0) await redis.del(...keys);
       } while (cursor !== '0');
     }
-    await redis.quit();
   } catch {
-    // non-critical
+    // Redis unreachable from the worker — non-critical (caches expire on TTL).
+  } finally {
+    redis.disconnect(); // kill the client immediately so it can't retry in the background
   }
 }
 
@@ -223,7 +228,8 @@ export async function handleSyncUser(syncRunId: string, userId: string, username
       .where(eq(syncRuns.id, syncRunId));
 
     console.log(`[sync] Completed for ${username}: ${totalFetched} fetched, ${totalNew} new`);
-    if (totalNew > 0) await invalidateUserCache(userId);
+    // Fire-and-forget: never let cache invalidation delay the sync or surface errors.
+    if (totalNew > 0) void invalidateUserCache(userId);
 
     // Auto-queue a bounded batch of recent un-analyzed games for Stockfish review,
     // so drills / accuracy / opening leaks populate without opening each game.
