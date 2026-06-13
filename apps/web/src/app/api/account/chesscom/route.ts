@@ -5,7 +5,7 @@ import { chesscomClient } from '@/lib/chesscom-client';
 import { db, chessAccounts } from '@chess/db';
 import { eq, and } from 'drizzle-orm';
 import { attachChessAccountSchema } from '@chess/shared';
-import { getRedis } from '@/lib/redis';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const LINK_RATE_LIMIT = 10; // max attempts per minute per user
 
@@ -16,12 +16,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Rate limit: max 10 account-link attempts per user per minute
-    const redis = getRedis();
-    const rateLimitKey = `account:link:rate:${session.user.id}:${new Date().toISOString().slice(0, 16)}`;
-    const attempts = await redis.incr(rateLimitKey);
-    if (attempts === 1) await redis.expire(rateLimitKey, 60);
-    if (attempts > LINK_RATE_LIMIT) {
+    // Rate limit: max 10 account-link attempts per user per minute.
+    // In-memory (no Redis) so a Redis outage / Upstash quota can never block linking.
+    const { allowed } = await checkRateLimit(`account:link:${session.user.id}`, LINK_RATE_LIMIT, 60);
+    if (!allowed) {
       return NextResponse.json({ error: 'Too many requests. Please wait a minute.' }, { status: 429 });
     }
 
