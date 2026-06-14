@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
-from ..services.engine import engine_manager, score_to_cp
+from ..services.engine import engine_manager
 from ..services.position_selector import select_positions_for_fast
 
 # ─── Phase classification ─────────────────────────────────────────────────────
@@ -122,7 +122,8 @@ async def analyze_opponent(
             score_before = info_before.get("score")
             if score_before is None:
                 continue
-            eval_before = score_to_cp(score_before.relative, board.turn)
+            # Opponent's POV before their move (they are the side to move here).
+            eval_before = score_before.relative.score(mate_score=30000)
 
             board_after = board.copy()
             board_after.push(move)
@@ -135,7 +136,10 @@ async def analyze_opponent(
             score_after = info_after.get("score")
             if score_after is None:
                 continue
-            eval_after = -score_to_cp(score_after.relative, board_after.turn)
+            # After their move the OTHER side is to move, so negate to keep the
+            # opponent's POV. Both evals are now opponent-relative, so a positive
+            # swing means their position got worse — regardless of their color.
+            eval_after = -score_after.relative.score(mate_score=30000)
 
             swing = eval_before - eval_after
 
