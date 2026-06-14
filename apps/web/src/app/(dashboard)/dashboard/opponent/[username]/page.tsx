@@ -90,9 +90,16 @@ export default function OpponentPage() {
         const s = await res.json();
         setAnalyzeStatus(s);
         if (s.status === 'completed') {
-          // Reload full profile to get patterns
+          // Reload the full profile to get the new patterns, and push the freshly
+          // computed drill positions into state so the Weakness Drill updates
+          // without a manual page refresh (they live in stockfish.patterns).
           const profileRes = await fetch(`/api/opponent/${encodeURIComponent(username)}`);
-          if (profileRes.ok) setData(await profileRes.json());
+          if (profileRes.ok) {
+            const profile = await profileRes.json();
+            setData(profile);
+            const drill = profile?.stockfish?.patterns?.blunderPositions;
+            if (Array.isArray(drill)) setBlunderPositions(drill);
+          }
           clearInterval(timer);
         } else if (s.status === 'failed') {
           clearInterval(timer);
